@@ -1,0 +1,13 @@
+node_modules/
+.wxt/
+.output/
+demo-dist/
+test-results/
+playwright-report/
+work/
+.env*
+!.env.example
+*.pem
+*.key
+*.log
+*.tsbuildinfo
