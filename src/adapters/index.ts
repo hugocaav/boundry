@@ -13,20 +13,27 @@ const editable = (node: Element | null): Composer | null => {
   return null;
 };
 export function resolveAdapter(location: Pick<Location, 'hostname' | 'port'>): SiteAdapter | null {
-  if (['localhost', '127.0.0.1'].includes(location.hostname) && location.port === '4173') return {
-    name: 'Boundry controlled demo',
-    composer: () => editable(document.querySelector('[data-boundry-composer]')),
-    sendButton: () => document.querySelector<HTMLButtonElement>('[data-boundry-send]'),
-    isSend: target => Boolean(target.closest('[data-boundry-send]')),
-    isSubmit: (target, composer) => target === composer.closest('form'),
-  };
-  if (['chatgpt.com', 'chat.openai.com'].includes(location.hostname)) return {
-    name: 'ChatGPT · experimental adapter',
-    composer: () => editable(document.querySelector('#prompt-textarea')),
-    sendButton: composer => (composer.closest('form') ?? document).querySelector<HTMLButtonElement>('button[data-testid="send-button"], button[aria-label="Send prompt"], button[aria-label="Send message"]'),
-    isSend(target, composer) { return target.closest('button') === this.sendButton(composer); },
-    isSubmit: (target, composer) => target === composer.closest('form'),
-  };
+  if (['localhost', '127.0.0.1'].includes(location.hostname) && location.port === '4173')
+    return {
+      name: 'Boundry controlled demo',
+      composer: () => editable(document.querySelector('[data-boundry-composer]')),
+      sendButton: () => document.querySelector<HTMLButtonElement>('[data-boundry-send]'),
+      isSend: (target) => Boolean(target.closest('[data-boundry-send]')),
+      isSubmit: (target, composer) => target === composer.closest('form'),
+    };
+  if (['chatgpt.com', 'chat.openai.com'].includes(location.hostname))
+    return {
+      name: 'ChatGPT · experimental adapter',
+      composer: () => editable(document.querySelector('#prompt-textarea')),
+      sendButton: (composer) =>
+        (composer.closest('form') ?? document).querySelector<HTMLButtonElement>(
+          'button[data-testid="send-button"], button[aria-label="Send prompt"], button[aria-label="Send message"]',
+        ),
+      isSend(target, composer) {
+        return target.closest('button') === this.sendButton(composer);
+      },
+      isSubmit: (target, composer) => target === composer.closest('form'),
+    };
   return null;
 }
 export function readComposer(composer: Composer): string {
@@ -37,7 +44,9 @@ export function writeComposer(composer: Composer, text: string): boolean {
   if (composer instanceof HTMLTextAreaElement) {
     const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set;
     setter?.call(composer, text);
-    composer.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertReplacementText', data: text }));
+    composer.dispatchEvent(
+      new InputEvent('input', { bubbles: true, inputType: 'insertReplacementText', data: text }),
+    );
     composer.dispatchEvent(new Event('change', { bubbles: true }));
   } else {
     const selection = window.getSelection();

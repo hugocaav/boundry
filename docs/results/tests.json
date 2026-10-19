@@ -1,0 +1,33 @@
+{
+  "generatedAt": "2026-10-19T18:50:32.900Z",
+  "unitAndIntegration": {
+    "total": 101,
+    "passed": 101,
+    "failed": 0,
+    "suites": [
+      {
+        "suite": "tests/integration/flow.test.ts",
+        "total": 9,
+        "passed": 9,
+        "failed": 0
+      },
+      {
+        "suite": "tests/unit/core.test.ts",
+        "total": 92,
+        "passed": 92,
+        "failed": 0
+      }
+    ]
+  },
+  "browser": {
+    "executed": 26,
+    "passed": 26,
+    "failed": 0,
+    "skipped": 0,
+    "flaky": 0,
+    "durationMs": 30106.601,
+    "startedAt": "2026-10-19T18:50:01.865Z",
+    "engine": "Playwright bundled Chromium, actual unpacked MV3 extension"
+  },
+  "note": "Local controlled demo integration only. ChatGPT probe is separately recorded; not a passed provider test."
+}

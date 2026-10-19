@@ -4,13 +4,15 @@ export const test = base.extend<{ context: BrowserContext; extensionId: string }
   context: async ({}, use) => {
     const extension = path.resolve('.output/chrome-mv3');
     const context = await chromium.launchPersistentContext('', {
-      channel: 'chromium', headless: !process.env.HEADED,
+      channel: 'chromium',
+      headless: !process.env.HEADED,
       args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`],
     });
-    await use(context); await context.close();
+    await use(context);
+    await context.close();
   },
   extensionId: async ({ context }, use) => {
-    const worker = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker');
+    const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
     await use(new URL(worker.url()).host);
   },
 });

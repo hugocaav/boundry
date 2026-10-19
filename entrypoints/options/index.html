@@ -1,15 +1,50 @@
 <!doctype html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><meta name="manifest.open_in_tab" content="true"><title>Boundry policy settings</title></head>
-<body><main style="max-width:850px;padding:42px 24px;margin:auto">
-<div class="brand"><span class="mark" aria-hidden="true">b</span>boundry</div>
-<p class="eyebrow" style="margin-top:40px">Policy settings</p><h1>Set the boundaries for your team.</h1>
-<p>Choose how detected information is handled. BLOCK prevents direct submission until the prompt is edited or redacted. WARN allows an explicit, one-time confirmation.</p>
-<p class="notice">This prototype is locally configurable by the browser user. It does not enforce administrator-managed policies or prevent disabling the extension.</p>
-<label style="margin:24px 0"><input id="enabled" type="checkbox"> Enable protection on supported composers</label>
-<label for="policy">Organization policy (JSON)</label>
-<textarea id="policy" rows="22" spellcheck="false" style="font-family:Consolas,monospace;font-size:13px"></textarea>
-<p class="muted">Decisions: ALLOW, WARN, REDACT, BLOCK. Organization rules use literal phrases or identifier prefixes followed by digits. These are configuration terms, never actual credentials or customer data.</p>
-<div style="display:flex;gap:12px"><button id="save" class="primary">Save settings</button><button id="reset">Restore defaults</button></div>
-<p id="status" role="status" style="margin-top:16px"></p>
-<footer>Only settings are saved to Chrome local storage. Disabling protection allows supported submissions without checks. Invalid policies are rejected; unreadable settings keep the submission gate closed.</footer>
-</main><script type="module" src="./main.ts"></script></body></html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1.0" />
+    <meta name="manifest.open_in_tab" content="true" />
+    <title>Boundry policy settings</title>
+  </head>
+  <body>
+    <main style="max-width: 850px; padding: 42px 24px; margin: auto">
+      <div class="brand"><span class="mark" aria-hidden="true">b</span>boundry</div>
+      <p class="eyebrow" style="margin-top: 40px">Policy settings</p>
+      <h1>Set the boundaries for your team.</h1>
+      <p>
+        Choose how detected information is handled. BLOCK prevents direct submission until the
+        prompt is edited or redacted. WARN allows an explicit, one-time confirmation.
+      </p>
+      <p class="notice">
+        This prototype is locally configurable by the browser user. It does not enforce
+        administrator-managed policies or prevent disabling the extension.
+      </p>
+      <label style="margin: 24px 0"
+        ><input id="enabled" type="checkbox" /> Enable protection on supported composers</label
+      >
+      <label for="policy">Organization policy (JSON)</label>
+      <textarea
+        id="policy"
+        rows="22"
+        spellcheck="false"
+        style="font-family: Consolas, monospace; font-size: 13px"
+      ></textarea>
+      <p class="muted">
+        Decisions: ALLOW, WARN, REDACT, BLOCK. Organization rules use literal phrases or identifier
+        prefixes followed by digits. These are configuration terms, never actual credentials or
+        customer data.
+      </p>
+      <div style="display: flex; gap: 12px">
+        <button id="save" class="primary">Save settings</button
+        ><button id="reset">Restore defaults</button>
+      </div>
+      <p id="status" role="status" style="margin-top: 16px"></p>
+      <footer>
+        Only settings are saved to Chrome local storage. Disabling protection allows supported
+        submissions without checks. Invalid policies are rejected; unreadable settings keep the
+        submission gate closed.
+      </footer>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

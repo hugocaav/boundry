@@ -1,41 +1,78 @@
 import { defineConfig } from 'vite';
 import { fileURLToPath } from 'node:url';
-import { scenarios } from './scenarios';
+import { scenarios } from './scenarios.ts';
 
 // Intentionally dumb receiver: extension blocking must happen BEFORE this endpoint.
 export default defineConfig({
   root: fileURLToPath(new URL('.', import.meta.url)),
   build: { outDir: '../demo-dist', emptyOutDir: true },
   server: { host: '127.0.0.1', port: 4173, strictPort: true },
-  plugins: [{
-    name: 'controlled-synthetic-receiver',
-    configureServer(server) {
-      let rows: { sequence: number; text: string; synthetic: boolean }[] = [];
-      server.middlewares.use('/api/submissions', (req, res) => {
-        res.setHeader('Content-Type', 'application/json');
-        res.setHeader('Cache-Control', 'no-store');
-        const origin = req.headers.origin;
-        if (origin && origin !== 'http://127.0.0.1:4173' && origin !== 'http://localhost:4173') { res.statusCode = 403; res.end('{}'); return; }
-        if (req.method === 'GET') { res.end(JSON.stringify(rows)); return; }
-        if (req.method === 'DELETE') { rows = []; res.end('[]'); return; }
-        if (req.method !== 'POST' || !req.headers['content-type']?.startsWith('application/json')) { res.statusCode = 415; res.end('{}'); return; }
-        let data = '';
-        req.on('data', (chunk: Buffer) => {
-          data += chunk.toString();
-          if (data.length > 200_000) req.destroy();
+  plugins: [
+    {
+      name: 'controlled-synthetic-receiver',
+      configureServer(server) {
+        let rows: { sequence: number; text: string; synthetic: boolean }[] = [];
+        server.middlewares.use('/api/submissions', (req, res) => {
+          res.setHeader('Content-Type', 'application/json');
+          res.setHeader('Cache-Control', 'no-store');
+          const origin = req.headers.origin;
+          if (origin && origin !== 'http://127.0.0.1:4173' && origin !== 'http://localhost:4173') {
+            res.statusCode = 403;
+            res.end('{}');
+            return;
+          }
+          if (req.method === 'GET') {
+            res.end(JSON.stringify(rows));
+            return;
+          }
+          if (req.method === 'DELETE') {
+            rows = [];
+            res.end('[]');
+            return;
+          }
+          if (
+            req.method !== 'POST' ||
+            !req.headers['content-type']?.startsWith('application/json')
+          ) {
+            res.statusCode = 415;
+            res.end('{}');
+            return;
+          }
+          let data = '';
+          req.on('data', (chunk: Buffer) => {
+            data += chunk.toString();
+            if (data.length > 200_000) req.destroy();
+          });
+          req.on('end', () => {
+            try {
+              const input: unknown = JSON.parse(data);
+              if (
+                !input ||
+                typeof input !== 'object' ||
+                !('text' in input) ||
+                typeof input.text !== 'string' ||
+                input.text.length > 100_000
+              )
+                throw new Error();
+              // Retain only a canonical synthetic fixture or an omission marker. No arbitrary prompts stored.
+              const fixture = scenarios.find((s) => s.text === input.text);
+              const row = {
+                sequence: (rows.at(-1)?.sequence ?? 0) + 1,
+                text: fixture?.text ?? '[Custom or redacted input received — content omitted]',
+                synthetic: Boolean(fixture),
+              };
+              rows.push(row);
+              rows = rows.slice(-50);
+              data = '';
+              res.end(JSON.stringify(row));
+            } catch {
+              data = '';
+              res.statusCode = 400;
+              res.end('{}');
+            }
+          });
         });
-        req.on('end', () => {
-          try {
-            const input: unknown = JSON.parse(data);
-            if (!input || typeof input !== 'object' || !('text' in input) || typeof input.text !== 'string' || input.text.length > 100_000) throw new Error();
-            // Retain only a canonical synthetic fixture or an omission marker. No arbitrary prompts stored.
-            const fixture = scenarios.find(s => s.text === input.text);
-            const row = { sequence: (rows.at(-1)?.sequence ?? 0) + 1, text: fixture?.text ?? '[Custom or redacted input received — content omitted]', synthetic: Boolean(fixture) };
-            rows.push(row); rows = rows.slice(-50);
-            data = ''; res.end(JSON.stringify(row));
-          } catch { data = ''; res.statusCode = 400; res.end('{}'); }
-        });
-      });
+      },
     },
-  }],
+  ],
 });

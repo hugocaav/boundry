@@ -1,6 +1,11 @@
 import { LABELS, type Assessment } from '../core/types';
 
-export interface WarningActions { close(): void; edit(): void; redact?(): void; proceed?(): void }
+export interface WarningActions {
+  close(): void;
+  edit(): void;
+  redact?(): void;
+  proceed?(): void;
+}
 export function showWarning(result: Assessment, actions: WarningActions): () => void {
   const previousFocus = document.activeElement;
   const host = document.createElement('boundry-warning');
@@ -26,32 +31,70 @@ export function showWarning(result: Assessment, actions: WarningActions): () => 
   dialog.setAttribute('aria-labelledby', 'boundry-title');
   dialog.setAttribute('aria-describedby', 'boundry-description');
   const el = <K extends keyof HTMLElementTagNameMap>(tag: K, text: string, className?: string) => {
-    const node = document.createElement(tag); node.textContent = text; if (className) node.className = className; return node;
+    const node = document.createElement(tag);
+    node.textContent = text;
+    if (className) node.className = className;
+    return node;
   };
-  dialog.append(el('div', 'BOUNDRY', 'brand'), el('div', result.decision === 'BLOCK' ? 'SUBMISSION BLOCKED' : result.decision === 'REDACT' ? 'REDACTION REQUIRED' : 'REVIEW BEFORE SHARING', 'status'));
-  const title = el('h2', result.reason ? 'This prompt could not be checked' : 'Sensitive information detected');
+  dialog.append(
+    el('div', 'BOUNDRY', 'brand'),
+    el(
+      'div',
+      result.decision === 'BLOCK'
+        ? 'SUBMISSION BLOCKED'
+        : result.decision === 'REDACT'
+          ? 'REDACTION REQUIRED'
+          : 'REVIEW BEFORE SHARING',
+      'status',
+    ),
+  );
+  const title = el(
+    'h2',
+    result.reason ? 'This prompt could not be checked' : 'Sensitive information detected',
+  );
   title.id = 'boundry-title';
-  const description = el('p', result.reason === 'too_long' ? 'This prompt exceeds the 100,000-character scan limit. Shorten it before sending.' : result.reason ? 'Boundry could not complete a local check. Edit the prompt or reload this page before trying again.' : 'This prompt contains information your organization considers sensitive. Review it before sharing with an AI service.');
+  const description = el(
+    'p',
+    result.reason === 'too_long'
+      ? 'This prompt exceeds the 100,000-character scan limit. Shorten it before sending.'
+      : result.reason
+        ? 'Boundry could not complete a local check. Edit the prompt or reload this page before trying again.'
+        : 'This prompt contains information your organization considers sensitive. Review it before sharing with an AI service.',
+  );
   description.id = 'boundry-description';
   dialog.append(title, description);
   const list = document.createElement('ul');
-  for (const type of new Set(result.findings.map(f => f.type))) list.append(el('li', LABELS[type]));
+  for (const type of new Set(result.findings.map((f) => f.type)))
+    list.append(el('li', LABELS[type]));
   if (list.childElementCount) dialog.append(list);
   const buttons = el('div', '', 'actions');
   const addButton = (label: string, action: () => void, primary = false) => {
-    const b = el('button', label, primary ? 'primary' : undefined); b.type = 'button'; b.addEventListener('click', action); buttons.append(b);
+    const b = el('button', label, primary ? 'primary' : undefined);
+    b.type = 'button';
+    b.addEventListener('click', action);
+    buttons.append(b);
   };
   addButton('Cancel', actions.close);
   addButton('Edit prompt', actions.edit);
   if (actions.redact) addButton('Redact & continue', actions.redact, true);
   if (actions.proceed) addButton('Send anyway', actions.proceed);
-  dialog.append(buttons, el('small', 'Checked on this device. Prompt text is never saved by Boundry. Redaction covers detected fields only.'));
+  dialog.append(
+    buttons,
+    el(
+      'small',
+      'Checked on this device. Prompt text is never saved by Boundry. Redaction covers detected fields only.',
+    ),
+  );
   root.append(style, dialog);
   document.documentElement.append(host);
-  dialog.addEventListener('cancel', event => { event.preventDefault(); actions.close(); });
+  dialog.addEventListener('cancel', (event) => {
+    event.preventDefault();
+    actions.close();
+  });
   dialog.showModal();
   return () => {
-    dialog.close(); host.remove();
+    dialog.close();
+    host.remove();
     if (previousFocus instanceof HTMLElement && previousFocus.isConnected) previousFocus.focus();
   };
 }
