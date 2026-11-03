@@ -1,68 +1,31 @@
-# Verification and measured results
+# Boundry v0.2 verification
 
-## Repeatable commands
+Run `npm run verify`. `docs/results/tests.json` records current runner counts, and `evaluation.json` records the three-category development corpus and detector-only latency. The corpus is small, synthetic, implementation-informed and not a production accuracy estimate. A known miss is retained: short unlabeled secrets. Internationalized email now has explicit positive coverage.
 
-```powershell
-npm ci
-npx playwright install chromium
-npm run verify
-npm audit
-```
+Unit/integration coverage includes legacy detector regression, fixed profile selection, SSN variants, API/Bearer/JWT formats, entropy threshold/exclusions, explicit-context precedence, mixed findings, Unicode ranges, overlap redaction, scan cap and settings migration.
 
-`verify` checks TypeScript, ESLint, formatting, core tests, production builds, actual-extension browser tests and evaluation. Machine-readable summaries: [tests.json](results/tests.json), [evaluation.json](results/evaluation.json), [ChatGPT probe](results/chatgpt-probe.json). Raw test runner JSON lives in ignored `test-results/`.
+Actual MV3 browser tests run in isolated bundled Chromium profiles, never the personal Edge profile. The optional loopback receiver is independent of the extension. The ChatGPT-shaped fixture uses a contenteditable ProseMirror class, no id and no form; its controlled model reads input events and its routed conversation endpoint captures synthetic transmitted bodies. It is a model, not the real ProseMirror library or ChatGPT backend.
 
-## Test strategy
+Acceptance coverage: Enter/click/nested icon/form chain, no generic BLOCK bypass, manual-send redaction, exact sanitized bodies, one-operation email consent, stale text/navigation/editor/settings invalidation, multiple pages, duplicate attempts, newline/IME, empty/oversized text, attachment marker rejection, Stop isolation, failure timeout, storage privacy and full browser restart persistence. See individual tests for assertions. Separate real OS windows require live verification; multiple pages alone do not establish that result.
 
-Unit tests cover structurally valid/invalid SSNs, compact/context forms, ASCII emails, identifiable phones, Luhn cards, explicit/known credential patterns, password policy/status context, full quoted passphrase redaction, private key blocks, Unicode offsets, repeated findings, organization boundaries, empty/long prompts and the 100,000-code-unit cap. Redaction tests cover overlap, containment, adjacency, ordering, invalid ranges, idempotence and preserving undetected names. Policy tests verify precedence, overrides and malformed configuration.
+Live results belong in `docs/results/chatgpt-live.json`, with the date, browser, case, observed request count and exact-match booleans. Observe only requests from deliberately synthetic test messages; never export authorization headers, cookies or unrelated conversations. Blocked sends must have zero conversation-generation submissions; sanitized sends must contain precisely the reviewed text and exclude the original values. UI-only observations are not marked as body verification.
 
-Integration tests exercise all eight demo scenarios through detector → policy → redaction → second assessment, plus partial redaction that leaves a BLOCK.
+Host autosave, direct APIs, attachments not identified by the adapter, unsupported voice/editing/unknown controls and deliberate bypass remain out of scope. Historical screenshots and the old unauthenticated access-challenge report are not current acceptance evidence.
 
-Browser tests sideload the actual production MV3 extension into isolated Playwright Chromium persistent contexts. The controlled receiver is a real HTTP endpoint that accepts all input absent the extension. Tests check no POST occurs for blocked text, and inspect actual transmitted sanitized bodies. They also cover Enter/Send/form events, repeats, contenteditable replacement, SPA/form changes, Shift+Enter, IME composition, stale consent, residual blocking redaction, host input mutation, oversized text, Escape/focus, policy updates, deliberate disabling, invalid stored settings, storage privacy, no third-party requests in the tested flow, popup and full browser restart persistence.
+## Coverage expansion after the user-reported SSN miss
 
-The restart test keeps its synthetic-only Chromium profile in ignored `work/` to avoid Windows path-length problems. It never uses a personal profile. Tests are serialized because they share a loopback receiver. Screenshots on failure and intentional captures contain synthetic values only; traces are disabled. Do not substitute real customer information into tests.
+`tests/unit/coverage.test.ts` crosses sentence structures with formats and wrappers across all three categories. It checks numeric digit forms, Spanish/English context before and after SSNs, JSON, quotes, newlines, known token families, labeled low-entropy tokens, internationalized email, negative examples and mixed repeated findings. Each positive asserts the exact redacted text, preserving punctuation and Unicode; sanitized output is rescanned where applicable. The browser fixture separately checks exact submitted bodies for representative expanded cases.
 
-## Current results
+The matrix is a deterministic development regression set. Passing it is not proof of detection of every secret or a production recall estimate. Contextual compact SSNs require a label within 80 UTF-16 units in the same sentence, and intervening numbers stop association. Generic nine-digit identifiers remain allowed without SSN context. Tokens below supported length/pattern thresholds, deliberately obfuscated values, semantic confidential prose and unknown transmission channels remain unsupported. Actual Edge acceptance is recorded separately for each build; earlier examples cannot certify new formats.
 
-The completed validation run is recorded in `results/tests.json`. The initial suite has 101 core unit/integration cases and 26 browser cases. Earlier defects found during development (quoted JSON passwords, full quoted passphrase coverage, natural-language password status, and a Windows test-profile path issue) were corrected and regression-tested. Final failed/skipped counts are taken from the runner summary rather than inferred from a build.
+## v0.3.0 additions
 
-Production extension and demo builds, strict TypeScript and lint checks are required independently of test success. `npm audit` reported zero advisories in the installed dependency set on October 19, 2026; this is not a security audit of the product.
+`tests/unit/v03.test.ts` covers the new categories (card, password, private key without token noise, phone), company terms (case-insensitive, whole words, never weakening BLOCK), settings term validation and migration, windowed file scanning past the prompt cap and across window boundaries, and the activity counter (per-day counts, pruning, 7-day summary, message validation that rejects anything carrying free text).
 
-## Evaluation dataset and formulas
+`tests/e2e/v03.spec.ts` drives the real extension against modeled pages: a Gemini page built from the live composer structure (SSN block, safe send, sensitive/clean/review-only text files via file picker, non-text files, drag-and-drop, paste notice), modeled Claude and Copilot composers (block on Enter and click, redact, manual send), company terms set in Settings, and popup activity counts with an export that contains no message text.
 
-`tests/evaluation/corpus.ts` contains **60 hand-labeled synthetic prompts**: 38 positive, 22 negative. Positive means at least one sensitive entity category is present, not that a real secret is valid. The corpus includes public test card numbers, fictional personal/credential values, safe discussions, structural invalids, organization terms and known coverage gaps. It is small, intentionally constructed and informed by development; it is **not held-out data** or a production accuracy estimate.
+Live checks for 0.3.0 are in `results/live-0.3.0.json`: signed-out Gemini showed the block dialog, exact redaction and a normal answer to a safe message (UI evidence; Gemini's send request was not observable for body inspection). ChatGPT presented a Cloudflare human check to automation and was not run; Claude and Copilot require sign-in. Use `docs/TEST-GUIDE.md` for manual checks in your own Edge.
 
-Prompt-level measurements from the current detector:
+Microsoft 365 Copilot (`copilot.cloud.microsoft`) is modeled from element ids, classes and labels read in a signed-in session: an inline `span` Lexical-style editor inside `#m365-chat-input-shared-container` and a `fai-SendButton`. Chrome cannot natively edit block children of an inline host, so redaction there goes through the editor's paste handler; a separate test confirms that an inline editor which ignores it keeps the draft and reports "editor did not confirm".
 
-| Measure                              | Actual value  |
-| ------------------------------------ | ------------- |
-| True positives / false positives     | 36 / 0        |
-| True negatives / false negatives     | 22 / 2        |
-| Precision = TP / (TP + FP)           | 100%          |
-| Recall = TP / (TP + FN)              | 94.74%        |
-| False-positive rate = FP / (FP + TN) | 0%            |
-| False-negative rate = FN / (FN + TP) | 5.26%         |
-| Category micro precision / recall    | 100% / 95.24% |
-
-Category measurements compare sets per prompt; repeated values count once per category. These metrics do not assess exact span boundaries, all redaction utility, policy appropriateness or every undetected type. Relevant exact-span/redaction regressions are separately unit-tested.
-
-Residual misses are retained in the corpus and report: an internationalized email address and an unconfigured restricted project name. An unconfigured concept cannot be recovered by literal organization rules. Names, dates of birth and full-document confidentiality are outside the labeled categories; excluding them from these metrics does not imply protection.
-
-## Latency
-
-`npm run evaluate` measures Node.js detector time on this Windows x64 machine with Node 24.11.1 and default organization rules. Each safe-text length uses 20 warm-ups and 100 samples. Median/p95 for 100, 1,000, 10,000 and 100,000 characters, plus a single 90,000-character/5,000-finding stress run, are saved in `evaluation.json`. Values vary between runs. This excludes browser event, UI, storage and editor-update latency; it is not an employee-experience benchmark.
-
-## Browser and provider limitations
-
-Screenshots in `docs/screenshots/` were captured from the actual extension and demo at desktop and 390-pixel mobile viewport sizes, then visually inspected for wrapping, focus, layout and readable controls. Native browser popup panels, actual Chrome/Edge manual installation and screen readers have not been manually exercised. Automated Chromium loading and extension-page rendering are verified.
-
-The fresh-browser ChatGPT probe on October 19, 2026 returned **“Just a moment…”**, with no recognized composer. It stopped there without bypassing access restrictions. **Real-provider Test H is not passed.** No authenticated account, actual ChatGPT Send path, provider-side editor synchronization or provider redaction submission has been verified. Claude/Gemini and files are unimplemented.
-
-## Manual ChatGPT checklist before claiming support
-
-1. In your normally authenticated Chrome profile, install/reload Boundry and reload ChatGPT. Confirm the popup recognizes the composer and label the adapter experimental.
-2. With synthetic content only, inspect browser Network activity. Test SSN and synthetic token Enter, Send click and any form path; confirm warning **before** a conversation/transmission request and no sensitive body reaches the provider.
-3. Test repeated attempts, Shift+Enter, IME, new chat/navigation and composer replacement. A warning after a request is a failure.
-4. Verify redaction updates both visible text and provider editor state, then inspect the actual sanitized request. Stop if state diverges.
-5. Verify WARN consent, settings changes, missing-composer status and extension reload. Record exact Chrome/provider/date and unsupported paths. Do not inspect or export unrelated personal conversations or cookies.
-
-These steps require a user-authorized authenticated browser session; the automated fresh-profile probe does not satisfy them.
+A live agent run (ChatGPT, Claude, Gemini, M365 Copilot) found that redaction on M365 Copilot appended the sanitized text instead of replacing the draft: Lexical copies the DOM selection only on the asynchronous `selectionchange`, so a paste dispatched immediately landed at the old caret. Boundry refused to send ("editor did not confirm"), but redaction did not work. The fix waits for `selectionchange` before pasting and lets the confirmation check run for up to 500 ms. `tests/e2e/lexical.spec.ts` reproduces it against the real Lexical library on an M365-shaped `span` root (needs network: `LEXICAL=1 npx playwright test tests/e2e/lexical.spec.ts`); the offline M365 model now imitates the same selection timing and fails with the old behaviour.

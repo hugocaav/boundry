@@ -1,0 +1,33 @@
+{
+  "version": "0.3.0",
+  "generatedAt": "2026-11-03",
+  "browser": "Playwright bundled Chromium, headless, fresh signed-out profile, unpacked extension",
+  "syntheticDataOnly": true,
+  "cases": [
+    {
+      "site": "Gemini (gemini.google.com, signed out)",
+      "badge": "Boundry active",
+      "ssnEnterBlockedWithDialog": true,
+      "redactionExact": "mi SSN es [REDACTED_SSN]",
+      "safeMessageSentAndAnswered": true,
+      "ssnMessageVisibleInConversation": false,
+      "evidence": [
+        "results/live-gemini-ssn-blocked.png",
+        "results/live-gemini-redacted.png",
+        "results/live-gemini-safe-sent.png"
+      ],
+      "providerBodyVerified": false,
+      "note": "UI-level evidence only. Gemini's send request was not visible to the automation's network listener, so request bodies could not be inspected. Signed-out Gemini offers no file upload, so file scanning was verified on the modeled page only."
+    },
+    {
+      "site": "ChatGPT (chatgpt.com, signed out)",
+      "result": "not_run",
+      "note": "Cloudflare human-verification page shown to the automated browser; not bypassed. 0.2.2 behaviour was verified by the user in Edge; repeat the manual guide for 0.3.0."
+    },
+    {
+      "site": "Claude, Copilot",
+      "result": "not_run",
+      "note": "Both require sign-in. Selectors are best-effort and covered only by modeled pages; verify manually."
+    }
+  ]
+}

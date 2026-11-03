@@ -1,60 +1,15 @@
-# Five-minute demonstration — Friday, October 23, 2026
+# Three-minute demo — Boundry v0.3.2
 
-## Prepare
+Before the meeting: Boundry 0.3.2 reloaded in Edge, ChatGPT tab reloaded, badge **Boundry active**, company terms `Acme Corporation` saved, activity cleared, `docs/test-files/` open in Explorer. Synthetic data only.
 
-Run `npm ci`, `npm run build`, then `npm run demo`. Load `.output/chrome-mv3` as an unpacked extension in Chrome. Open `http://127.0.0.1:4173` and reload. Restore/save defaults in extension settings. Check enabled protection and recognized controlled-demo composer in the popup. Use built-in fictional scenarios only. Keep the terminal running.
+| Time      | Action                                                                                          | Expected                                                  |
+| --------- | ----------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| 0:00–0:20 | "Checks run on this device, inside the normal chat box." Send `Boundry demo: reply only OK.`    | Normal answer.                                            |
+| 0:20–0:50 | Paste `mi SSN es 123456789`, press Enter; Cancel; click Send.                                   | Blocked both times; nothing sent.                         |
+| 0:50–1:15 | **Redact draft**, then press Send yourself.                                                     | Only `mi SSN es [REDACTED_SSN]` is sent.                  |
+| 1:15–1:40 | Send `Summarize the Q4 report. Customer: Acme Corporation.` (matches slide 4).                  | Review: _Company terms_; Redact or Send anyway once.      |
+| 1:40–2:10 | Attach `customers-ssn.csv`, then `visits-clean.csv`.                                            | First is refused before ChatGPT sees it; second attaches. |
+| 2:10–2:35 | Open the popup.                                                                                 | 7-day counts; Export shows counts only, no text.          |
+| 2:35–3:00 | Optional: same SSN test on Gemini. Close with limits: images/PDF, voice, autosave, direct APIs. | Same dialog on a second provider.                         |
 
-Run `npm run verify` before the meeting. The fixture UI does not perform detection. Have `docs/screenshots/` and `docs/results/` as backup evidence, clearly labeled as prior local recordings.
-
-## 0:00–0:40 — Problem
-
-“Employees use AI to write, summarize and solve problems. They can accidentally include customer records or credentials. Boundry adds a local checkpoint before supported text submissions. This cybersecurity clinic prototype is not an enterprise DLP guarantee.”
-
-Point out the loopback receiver, a real HTTP destination independent of the detector. No external AI provider is called here.
-
-## 0:40–1:15 — Safe productivity
-
-Choose **Safe question** and Send. The log gains the synthetic question. Choose **Password policy** and Send: discussion about passwords is allowed without a critical alert.
-
-## 1:15–2:15 — Stop a disclosure
-
-Clear the log, choose **Customer SSN**, press Enter. The extension says **Submission blocked** and identifies the category. Receiver remains empty. Close with Escape and try Send again: still blocked. BLOCK has no generic Continue/Send anyway.
-
-“The number is fictional. The detector checks structure, not whether a real person owns it.”
-
-## 2:15–3:05 — Correct the prompt
-
-Choose **Redact & continue**. Show `[REDACTED_SSN]` in the composer and one received entry with redacted/custom content omitted from the log. The sanitized composer was rechecked before sending. Browser tests inspect the actual HTTP body and confirm the original SSN is absent.
-
-“Only detected ranges are removed. An undetected name or confidential idea could remain.”
-
-## 3:05–3:55 — Credentials and policy
-
-Clear the log, choose **Synthetic credential**, send: BLOCK. After editing/closing, choose **Multiple findings**: multiple categories and strongest decision wins. Optionally use **Customer identifier** for mandatory REDACT and **Email warning** for explicit one-time consent. Consent never bypasses an SSN or credential BLOCK under defaults.
-
-## 3:55–4:25 — Privacy and deployment
-
-Open settings. Show organization and category decisions. Only configuration is saved locally; prompts are not retained, classified remotely or collected for analytics. The controlled receiver is the intended destination and displays predefined fictional fixtures only.
-
-Explain unpacked installation for a pilot. Users can disable or change policies; administrator enforcement is future work.
-
-## 4:25–5:00 — Evidence and next steps
-
-Show `docs/results/tests.json` and `evaluation.json`. Explain the 60-case development corpus and two remaining misses. Do not present these metrics as real-world accuracy.
-
-“The controlled application is verified. ChatGPT has an experimental adapter, but its live probe encountered an access challenge, so authenticated provider testing is not passed. Files, unsupported apps, direct network sends, names and semantic confidentiality are not covered. Next are live provider verification, an independent dataset and a small pilot.”
-
-## Acceptance evidence
-
-| Test            | Evidence                                                                       |
-| --------------- | ------------------------------------------------------------------------------ |
-| A Safe          | Safe prompt reaches controlled receiver                                        |
-| B SSN           | Warning, zero receiver requests                                                |
-| C Credential    | Synthetic credential blocked                                                   |
-| D Redaction     | Sanitized request, re-evaluation, original value absent                        |
-| E Context       | Password-policy discussion allowed                                             |
-| F Privacy       | No third-party requests in tested flow; no prompt in extension/browser storage |
-| G Persistence   | Full browser shutdown/restart retains policy and blocking                      |
-| H Real provider | **Not passed**; access challenge prevented composer verification               |
-
-If inactive, check enabled settings, installation, reload and port 4173. If controls cannot be checked, do not present protection as active. Never troubleshoot with real customer records.
+If the badge says unavailable, reload the tab and do not present the page as protected.

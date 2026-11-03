@@ -1,105 +1,40 @@
-# Boundry v0.1 — Core Protection Prototype
+# Boundry v0.3.2 — local checks before prompts reach AI chat sites
 
-Boundry checks recognized AI prompt composers **before supported text submissions**. It detects personal information, credentials and configured organization terms on the device, applies an organization policy, and offers editing or redaction. It is a university cybersecurity clinic prototype for small organizations, not comprehensive enterprise DLP.
+Boundry is an Edge/Chrome (Manifest V3) extension. It checks what you are about to send to **ChatGPT, Claude, Gemini or Copilot** on your own device, before it leaves the browser. No server, API key or account is involved.
 
-**Verified:** the real Manifest V3 extension in Playwright Chromium against a controlled loopback receiver. **Experimental:** ChatGPT adapter. The live-site probe encountered an access challenge; authenticated ChatGPT interception has not been verified. Claude and Gemini are not implemented.
+| Category                                                      | What happens                                                |
+| ------------------------------------------------------------- | ----------------------------------------------------------- |
+| SSN, tokens & API keys, passwords, private keys, card numbers | **Block** — Cancel, Edit or Redact draft; no "send anyway"  |
+| Email addresses, phone numbers, your company terms            | **Review** — Redact draft or Send anyway (one attempt only) |
 
-![Actual extension warning using fictional data](docs/screenshots/warning-desktop.png)
+New in 0.3.0:
 
-## Quick start on Windows
+- **More categories**: payment cards (Luhn-checked), password assignments, private key blocks and phone numbers join SSN, token and email.
+- **Company terms** (Settings): one per line — client names, project codenames, labels like "CONFIDENTIAL". Matches ask for review and can be redacted.
+- **Activity summary** (popup): blocked / reviewed / redacted / sent-anyway / files-stopped counts for the last 7 days, with Export (JSON) and Clear. Counts and category names only — never message text.
+- **More sites**: Claude, Gemini, Copilot and Microsoft 365 Copilot (`copilot.cloud.microsoft`, `m365.cloud.microsoft`) alongside ChatGPT.
+- **Paste notice**: pasting sensitive text shows an early heads-up next to the message box; the send-time check still applies.
+- **Text file scanning**: `.txt .csv .json .md .log …` files (up to 5 MB) chosen, dropped or pasted are scanned before the site receives them. Sensitive files are not attached; files with only review-level data ask first. Other file types (images, PDFs) still keep Send blocked until removed.
 
-Prerequisites: Node.js 24 LTS, npm, Git, and Chrome or Edge. Versions are pinned in `package.json` and `package-lock.json`. No account, API key, backend service or database is required for the local demo.
+## Build and load in Edge
 
 ```powershell
-git clone https://github.com/hugocaav/boundry.git
-cd boundry
 npm ci
 npm run build
-npm run demo
 ```
 
-The repository is private; GitHub authentication is needed to clone it. An exported source archive can be extracted instead. The receiver listens only on loopback at [http://127.0.0.1:4173](http://127.0.0.1:4173). Keep the terminal running. Only use synthetic information in this application.
+Edge → `edge://extensions` → Developer mode → **Load unpacked** → `.output/chrome-mv3`. After updating, click **Reload** on the extension and reload each AI tab. The page badge must say **Boundry active** before you rely on it.
 
-## Install the unpacked extension
+Step-by-step manual checks: [`docs/TEST-GUIDE.md`](docs/TEST-GUIDE.md).
 
-1. Build with `npm run build`.
-2. Open `chrome://extensions` or `edge://extensions` in your browser.
-3. Enable **Developer mode**, select **Load unpacked**, then choose the project's `.output/chrome-mv3` folder. Select the folder containing `manifest.json`, not the source root or ZIP file.
-4. Open the demo at `http://127.0.0.1:4173` and reload it after installation. Pin Boundry if desired.
-5. Open the popup to see protection state and recognized-composer status. **Open policy settings** shows the editable JSON policy.
+## Verification
 
-The same Chrome MV3 build can be loaded in Edge. `npm run build:edge` also produces `.output/edge-mv3`; Edge-specific behavior has not been tested. Do not enable extension access in incognito for the demonstration; incognito is unverified.
+`npm run verify` runs types, lint, unit/integration tests, builds, formatting, real-extension browser tests and the synthetic evaluation. Browser tests use modeled pages for ChatGPT, Gemini (built from its live structure), Claude and Copilot, not the providers themselves. Live results are kept separately in `docs/results/` (`live-0.3.0.json`); a visible warning is not proof of what a provider received.
 
-## Try the core flow
+## Limits
 
-1. Click **Safe question**, then **Send message**: the receiver log gains an entry.
-2. Clear the receiver log. Click **Customer SSN**, then press Enter: the extension blocks it and the receiver stays empty.
-3. Click **Redact & continue**: the composer changes to `Customer SSN: [REDACTED_SSN].`, is checked again, and only the sanitized text is sent.
-4. Try **Synthetic credential**, **Multiple findings**, and **Email warning**. BLOCK and REDACT have no generic bypass. Only WARN offers **Send anyway**, for that exact prompt and synchronous submission operation.
-5. Try **Password policy**: ordinary policy discussion is allowed.
+This is a browser-side guardrail, not network DLP. Sites can read drafts/autosave independently; direct API calls, voice, edits to earlier messages, images/PDFs, obfuscated values and meaning-level confidentiality are not covered. Claude and consumer Copilot selectors are best-effort until verified signed-in (M365 Copilot editor/Send ids come from a signed-in session; its attachment chips are still unverified); unknown layouts fail closed (sends blocked, badge "Boundry unavailable"). Users can disable the extension. Detection is pattern-based: false positives and misses remain possible.
 
-The demo application contains no detection or policy gate of its own. Without the extension, it accepts all sends. Its actual HTTP receiver stores at most 50 in-memory entries and displays canonical predefined synthetic fixtures only. Custom and redacted bodies are omitted from the log. Browser tests additionally inspect request bodies to verify sanitation; no trace recordings are enabled.
+Stored locally: on/off, company terms, language and dated activity counts. Never stored or sent: prompt text, file contents, detected values.
 
-## Implemented features
-
-- Standalone deterministic TypeScript detector with UTF-16 ranges and value-free findings.
-- Structural U.S. SSN checks; context-labeled compact, spaced and Unicode-hyphen forms; ASCII email; identifiable telephone numbers; Luhn-checked 13–19 digit payment cards.
-- Explicit password assignments including quoted passphrases, explicit API credentials, selected GitHub/AWS/Slack/key formats, bearer tokens, private-key blocks and a clearly synthetic demo token format.
-- JSON policies with `BLOCK > REDACT > WARN > ALLOW` precedence, atomic validation and safe defaults.
-- Bounded literal organization terms and digit-suffixed identifier prefixes. No user-supplied regular expressions.
-- Overlap-safe redaction, current-text checks and re-evaluation before automatic sanitized submission.
-- Synchronous capture of Enter, recognized Send clicks and form `submit` events; delegated handling survives composer replacement and SPA navigation.
-- Shadow DOM modal with keyboard focus management, Escape support, category explanations and policy-appropriate actions.
-- Popup and local settings page; Chrome Storage API persistence verified across a full browser restart.
-- No prompt telemetry, prompt persistence, remote classification or production network client in the extension.
-
-## Development and verification
-
-```powershell
-npm ci
-npx playwright install chromium
-npm run verify
-```
-
-`verify` runs strict TypeScript checks, ESLint, unit/integration tests, production extension and demo builds, formatting checks, actual-extension browser tests, and synthetic evaluation. Run `npm audit` separately for dependency advisories. Playwright uses its bundled Chromium because current Chrome/Edge releases do not support its extension sideload flags. Tests do not alter your personal browser profile.
-
-| Command                 | Purpose                                                            |
-| ----------------------- | ------------------------------------------------------------------ |
-| `npm run dev`           | WXT extension development mode                                     |
-| `npm run build`         | Production Chrome MV3 bundle                                       |
-| `npm run demo`          | Local demo **with receiver**                                       |
-| `npm run demo:build`    | Static demo assets; these alone have no receiver                   |
-| `npm test`              | Unit/integration tests; JSON result in `test-results/`             |
-| `npm run test:e2e`      | Browser tests; build extension first                               |
-| `npm run evaluate`      | Recalculate labeled synthetic metrics and latency                  |
-| `npm run screenshots`   | Capture real demo/extension UI; requires running demo              |
-| `npm run probe:chatgpt` | Fresh unauthenticated provider probe; stops at access restrictions |
-| `npm run format`        | Apply Prettier                                                     |
-| `npm run zip`           | WXT extension ZIP                                                  |
-
-The evaluation corpus is small and informed by development. It contains known misses and is not a held-out sample of real employee prompts. Latest measured numbers, formulas, test results and residual errors are in [Testing](docs/TESTING.md) and [machine-readable results](docs/results/evaluation.json).
-
-## Architecture and privacy
-
-`src/core/` is independent of the DOM and browser APIs. `src/adapters/` locates only approved composers; `src/protection.ts` evaluates current text synchronously and owns warning/replay state. `entrypoints/` connects these to WXT, popup and settings. No employee text is sent to the background worker. Only configuration is saved in extension local storage. The demo's HTTP request is the explicitly intended simulated destination, not a classification backend.
-
-Details: [Architecture](docs/ARCHITECTURE.md) · [Testing](docs/TESTING.md) · [Five-minute demo](docs/DEMO.md) · [Roadmap](docs/ROADMAP.md).
-
-## Limitations
-
-- **Live ChatGPT protection is not validated.** Selectors and controlled-editor behavior can change. Use the controlled demo for the October 23, 2026 demonstration and present ChatGPT as experimental until manual verification succeeds.
-- Only recognized composers and tested Enter/click/form paths are covered. No guarantee for `form.submit()`, direct fetch/XHR/WebSocket calls, pointer-only handlers, unknown buttons, iframes, closed shadow roots, alternate accessibility/voice flows, native apps, terminal tools or external API clients.
-- The host page can read typed text, autosave it or send it independently of the protected submission paths. This extension is not a network enforcement boundary and does not resist deliberate bypass.
-- Attachments, OCR, spreadsheets, file uploads, names, full records, semantic confidentiality, obfuscation and arbitrary secret formats are outside scope. Internationalized email and unconfigured project terms are known misses. Luhn validates a checksum, not card ownership; SSN checks do not establish whether a number was issued.
-- Redaction removes detected ranges only. It does not prove all remaining text is safe. An undetected customer name remains.
-- Users can change policies or disable/uninstall the extension. Administrator enforcement and aggregate activity counters are future work.
-- Scans are capped at 100,000 UTF-16 code units; larger prompts remain blocked. Storage read failures keep supported sends closed; invalid stored configuration restores enabled defaults.
-- Browser matching cannot restrict localhost permissions by port. Injection is declared for loopback hosts; the script returns immediately unless the demo port is 4173. No other sites or browser history are monitored.
-
-## Troubleshooting
-
-Verify the extension is enabled, reload it after rebuilding, and reload the demo tab. Confirm port 4173. Inspect the popup's composer status. Avoid running `npm run dev` alongside production build tests. If the receiver is unavailable, run `npm run demo`; static hosting has no receiver endpoint. On Windows, keep the checkout path reasonably short; Chromium profile storage can fail in deeply nested paths.
-
-## Next priorities
-
-Manually verify authenticated ChatGPT flows; create a larger independent evaluation set; improve international/contextual coverage; then pilot with synthetic organizational data before considering managed deployment. See [Roadmap](docs/ROADMAP.md).
+See `docs/ARCHITECTURE.md`, `docs/TESTING.md`, `docs/TEST-GUIDE.md` and `docs/ROADMAP.md`.

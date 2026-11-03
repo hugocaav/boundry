@@ -1,65 +1,55 @@
 {
-  "generatedAt": "2026-10-19T18:50:32.606Z",
+  "generatedAt": "2026-11-03T21:00:22.702Z",
   "node": "v24.11.1",
   "platform": "win32",
   "architecture": "x64",
   "dataset": {
-    "cases": 60,
-    "positive": 38,
-    "negative": 22,
+    "cases": 28,
+    "positive": 17,
+    "negative": 11,
     "description": "Synthetic, hand-labeled entity-presence prompts. Small, implementation-informed development corpus, not held-out production data. A positive means any configured sensitive category is present. Includes known unsupported forms and contextual negatives. Names and document semantics are outside these labels."
   },
   "promptLevel": {
-    "tp": 36,
+    "tp": 16,
     "fp": 0,
-    "fn": 2,
-    "tn": 22,
+    "fn": 1,
+    "tn": 11,
     "precision": 1,
-    "recall": 0.947368,
+    "recall": 0.941176,
     "falsePositiveRate": 0,
-    "falseNegativeRate": 0.052632
+    "falseNegativeRate": 0.058824
   },
   "categoryLevel": {
-    "tp": 40,
+    "tp": 18,
     "fp": 0,
-    "fn": 2,
+    "fn": 1,
     "precision": 1,
-    "recall": 0.952381
+    "recall": 0.947368
   },
   "latency": {
-    "description": "Node.js local detector only; default org rules, 20 warm-ups and 100 measurements per safe-text length. Excludes browser UI and storage.",
+    "description": "Node.js local detector only; three-category demo profile, 20 warm-ups and 100 measurements per safe-text length. Excludes browser UI and storage.",
     "safeText": [
-      { "characters": 100, "samples": 100, "medianMs": 0.005, "p95Ms": 0.008 },
-      { "characters": 1000, "samples": 100, "medianMs": 0.011, "p95Ms": 0.014 },
+      { "characters": 100, "samples": 100, "medianMs": 0.007, "p95Ms": 0.01 },
+      { "characters": 1000, "samples": 100, "medianMs": 0.025, "p95Ms": 0.028 },
       {
         "characters": 10000,
         "samples": 100,
-        "medianMs": 0.076,
-        "p95Ms": 0.099
+        "medianMs": 0.215,
+        "p95Ms": 0.249
       },
-      {
-        "characters": 100000,
-        "samples": 100,
-        "medianMs": 0.703,
-        "p95Ms": 0.777
-      }
+      { "characters": 100000, "samples": 100, "medianMs": 2.21, "p95Ms": 2.563 }
     ],
     "denseSynthetic": {
       "characters": 90000,
       "findings": 5000,
-      "elapsedMs": 5.457,
+      "elapsedMs": 9.425,
       "samples": 1
     }
   },
   "errors": [
     {
-      "id": "email-international-known-miss",
-      "expected": ["email"],
-      "detected": []
-    },
-    {
-      "id": "org-unconfigured-known-miss",
-      "expected": ["project"],
+      "id": "known-miss-short-unlabeled",
+      "expected": ["token"],
       "detected": []
     }
   ]

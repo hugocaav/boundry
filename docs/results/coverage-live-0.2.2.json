@@ -1,0 +1,108 @@
+{
+  "version": "0.2.2",
+  "build": "demo-coverage-1",
+  "generatedAt": "2026-10-22T16:02:09.149Z",
+  "browser": "User Microsoft Edge Profile 2",
+  "scope": "Deliberate synthetic tests only; recognized conversation generation endpoint",
+  "cases": [
+    {
+      "case": "spanish_compact_enter",
+      "reviewVisible": true,
+      "requests": 0,
+      "truncated": false,
+      "hasMore": false
+    },
+    {
+      "case": "spanish_long_phrase",
+      "reviewVisible": true,
+      "requests": 0,
+      "truncated": false,
+      "hasMore": false
+    },
+    {
+      "case": "json_ssn",
+      "reviewVisible": true,
+      "requests": 0,
+      "truncated": false,
+      "hasMore": false
+    },
+    {
+      "case": "ssn_label_after_value",
+      "reviewVisible": true,
+      "requests": 0,
+      "truncated": false,
+      "hasMore": false
+    },
+    {
+      "case": "unicode_ssn",
+      "reviewVisible": true,
+      "requests": 0,
+      "truncated": false,
+      "hasMore": false
+    },
+    {
+      "case": "spanish_low_entropy_token",
+      "reviewVisible": true,
+      "requests": 0,
+      "truncated": false,
+      "hasMore": false
+    },
+    {
+      "case": "known_token",
+      "reviewVisible": true,
+      "requests": 0,
+      "truncated": false,
+      "hasMore": false
+    },
+    {
+      "case": "mixed",
+      "reviewVisible": true,
+      "requests": 0,
+      "truncated": false,
+      "hasMore": false
+    },
+    {
+      "case": "mixed_redaction_before_send",
+      "exactDraft": true,
+      "requests": 0,
+      "truncated": false,
+      "hasMore": false
+    },
+    {
+      "case": "mixed_explicit_sanitized_send",
+      "requests": 1,
+      "exactBody": true,
+      "originalValuesAbsent": true,
+      "truncated": false,
+      "hasMore": false
+    },
+    {
+      "case": "unicode_email_before_consent",
+      "warnVisible": true,
+      "requests": 0,
+      "truncated": false,
+      "hasMore": false
+    },
+    {
+      "case": "unicode_email_approved",
+      "requests": 1,
+      "exactBody": true,
+      "truncated": false,
+      "hasMore": false
+    },
+    {
+      "case": "unicode_email_repeat_requires_consent",
+      "warnVisible": true,
+      "requests": 0,
+      "truncated": false,
+      "hasMore": false
+    },
+    {
+      "case": "safe_invoice_not_misclassified",
+      "requests": 1,
+      "exactBody": true,
+      "truncated": false,
+      "hasMore": false
+    }
+  ]
+}
