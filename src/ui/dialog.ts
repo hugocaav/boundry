@@ -1,10 +1,13 @@
 import { LABELS, type Assessment } from '../core/types';
+import { CATEGORIES } from '../profile';
+import { createLanguageControl, getLanguage, onLanguageChange, t } from '../i18n';
 
 export interface WarningActions {
   close(): void;
-  edit(): void;
+  edit?(): void;
   redact?(): void;
   proceed?(): void;
+  proceedLabel?: 'proceed' | 'attachAnyway';
 }
 export function showWarning(result: Assessment, actions: WarningActions): () => void {
   const previousFocus = document.activeElement;
@@ -14,77 +17,104 @@ export function showWarning(result: Assessment, actions: WarningActions): () => 
   style.textContent = `
     :host { all:initial; color-scheme:light; }
     * { box-sizing:border-box; }
-    dialog { width:min(520px, calc(100vw - 32px)); max-height:calc(100dvh - 32px); overflow:auto; border:1px solid #cbd5d3; border-radius:16px; padding:30px; background:#fff; color:#18342f; font:15px/1.6 'Segoe UI',sans-serif; box-shadow:0 24px 100px #102b3540; }
-    dialog::backdrop { background:#102b3577; }
-    .brand { font-size:12px; font-weight:700; letter-spacing:.15em; color:#50645f; }
-    .status { margin:20px 0 6px; color:#9f2727; font-weight:700; font-size:13px; }
-    h2 { font-size:25px; line-height:1.25; letter-spacing:-.6px; margin:0 0 14px; }
-    p { margin:10px 0; color:#4a5f59; }
-    ul { padding-left:20px; margin:18px 0; }
-    .actions { display:flex; flex-wrap:wrap; gap:10px; margin-top:24px; }
-    button { border:1px solid #bbc9c4; background:white; color:#18342f; font:600 14px 'Segoe UI',sans-serif; padding:11px 15px; border-radius:7px; cursor:pointer; }
-    button.primary { background:#1d5748; color:white; border-color:#1d5748; }
-    button:focus-visible { outline:3px solid #3177b2; outline-offset:3px; }
-    small { display:block; margin-top:18px; color:#586a65; font-size:12px; }
+    ::selection { color:#ffffff; background:#00677e; text-shadow:none; }
+    dialog { width:min(360px, calc(100vw - 32px)); max-height:calc(100dvh - 32px); overflow:auto; border:1px solid #d0e1e7; border-radius:12px; padding:24px; background:#f8fbfc; color:#18323c; font:13px/1.6 'Boundry DM Sans','DM Sans',sans-serif; box-shadow:0 12px 40px #18323c20; animation:arrive 180ms ease-out; }
+    dialog::backdrop { background:#102b354d; }
+    .top { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:24px; }
+    .status { color:#006b85; font-size:10px; font-weight:650; letter-spacing:.04em; }
+    h2 { font-size:24px; line-height:1.2; letter-spacing:-.7px; margin:0 0 12px; font-weight:650; }
+    p { margin:0 0 16px; color:#536b75; }
+    ul { padding:14px 14px 14px 30px; margin:18px 0; background:#e7f6fa; border-radius:7px; }
+    .actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:22px; }
+    button { border:1px solid #c3d6de; background:#fff; color:#18323c; font:600 12px 'Boundry DM Sans','DM Sans',sans-serif; padding:10px 12px; border-radius:7px; cursor:pointer; }
+    button:hover { background:#e7f6fa; }
+    button.primary { background:#007f9e; color:#fff; border-color:#007f9e; }
+    button.primary:hover { background:#006b85; }
+    button:focus-visible { outline:2px solid #007d9b; outline-offset:3px; }
+    button:disabled { opacity:.5; cursor:wait; }
+    .note { font-size:12px; }
+    .language-control { display:flex; gap:2px; position:relative; }
+    .language-control button { border:0; border-radius:5px; padding:6px 8px; background:transparent; color:#536b75; font-size:11px; min-height:28px; }
+    .language-control button[aria-pressed='true'] { color:#006b85; background:#dff3f8; }
+    .language-error:not(:empty) { position:absolute; right:0; top:32px; width:200px; background:white; color:#a12d2d; padding:8px; border:1px solid #c3d6de; border-radius:5px; }
+    @keyframes arrive { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:translateY(0); } }
+    @media(prefers-reduced-motion:reduce) { dialog { animation:none; } }
   `;
   const dialog = document.createElement('dialog');
   dialog.setAttribute('aria-labelledby', 'boundry-title');
   dialog.setAttribute('aria-describedby', 'boundry-description');
-  const el = <K extends keyof HTMLElementTagNameMap>(tag: K, text: string, className?: string) => {
+  const translations: (() => void)[] = [];
+  const el = <K extends keyof HTMLElementTagNameMap>(
+    tag: K,
+    copy: () => string,
+    className?: string,
+  ) => {
     const node = document.createElement(tag);
-    node.textContent = text;
+    const render = () => {
+      node.textContent = copy();
+    };
+    translations.push(render);
+    render();
     if (className) node.className = className;
     return node;
   };
-  dialog.append(
-    el('div', 'BOUNDRY', 'brand'),
+  const top = document.createElement('div');
+  top.className = 'top';
+  const language = createLanguageControl();
+  top.append(
     el(
       'div',
-      result.decision === 'BLOCK'
-        ? 'SUBMISSION BLOCKED'
-        : result.decision === 'REDACT'
-          ? 'REDACTION REQUIRED'
-          : 'REVIEW BEFORE SHARING',
+      () =>
+        t(
+          result.decision === 'BLOCK'
+            ? 'blocked'
+            : result.decision === 'REDACT'
+              ? 'redactRequired'
+              : 'reviewBefore',
+        ),
       'status',
     ),
+    language.element,
   );
-  const title = el(
-    'h2',
-    result.reason ? 'This prompt could not be checked' : 'Sensitive information detected',
-  );
+  const fileFinding = result.reason === 'file_sensitive' || result.reason === 'file_review';
+  const title = el('h2', () => t(result.reason && !fileFinding ? 'unchecked' : 'sensitive'));
   title.id = 'boundry-title';
-  const description = el(
-    'p',
-    result.reason === 'too_long'
-      ? 'This prompt exceeds the 100,000-character scan limit. Shorten it before sending.'
-      : result.reason
-        ? 'Boundry could not complete a local check. Edit the prompt or reload this page before trying again.'
-        : 'This prompt contains information your organization considers sensitive. Review it before sharing with an AI service.',
-  );
+  const description = el('p', () => t(result.reason ?? 'sensitiveDetail'));
   description.id = 'boundry-description';
-  dialog.append(title, description);
+  dialog.append(top, title, description);
   const list = document.createElement('ul');
-  for (const type of new Set(result.findings.map((f) => f.type)))
-    list.append(el('li', LABELS[type]));
+  for (const type of new Set(result.findings.map((f) => f.type))) {
+    list.append(
+      el('li', () =>
+        type === 'token' && result.findings.some((f) => f.ruleId === 'possible-token')
+          ? t('possibleToken')
+          : (CATEGORIES as string[]).includes(type)
+            ? t(type as (typeof CATEGORIES)[number])
+            : LABELS[type],
+      ),
+    );
+  }
   if (list.childElementCount) dialog.append(list);
-  const buttons = el('div', '', 'actions');
-  const addButton = (label: string, action: () => void, primary = false) => {
-    const b = el('button', label, primary ? 'primary' : undefined);
-    b.type = 'button';
-    b.addEventListener('click', action);
-    buttons.append(b);
+  if (actions.redact) dialog.append(el('p', () => t('redaction'), 'note'));
+  const buttons = document.createElement('div');
+  buttons.className = 'actions';
+  const addButton = (key: Parameters<typeof t>[0], action: () => void, primary = false) => {
+    const button = el('button', () => t(key), primary ? 'primary' : undefined);
+    button.type = 'button';
+    button.addEventListener('click', action);
+    buttons.append(button);
   };
-  addButton('Cancel', actions.close);
-  addButton('Edit prompt', actions.edit);
-  if (actions.redact) addButton('Redact & continue', actions.redact, true);
-  if (actions.proceed) addButton('Send anyway', actions.proceed);
-  dialog.append(
-    buttons,
-    el(
-      'small',
-      'Checked on this device. Prompt text is never saved by Boundry. Redaction covers detected fields only.',
-    ),
-  );
+  addButton('cancel', actions.close);
+  if (actions.edit) addButton('edit', actions.edit);
+  if (actions.redact) addButton('redact', actions.redact, true);
+  if (actions.proceed) addButton(actions.proceedLabel ?? 'proceed', actions.proceed);
+  dialog.append(buttons);
+  const render = () => {
+    host.lang = getLanguage();
+    translations.forEach((fn) => fn());
+  };
+  render();
+  const unlanguage = onLanguageChange(render);
   root.append(style, dialog);
   document.documentElement.append(host);
   dialog.addEventListener('cancel', (event) => {
@@ -92,9 +122,14 @@ export function showWarning(result: Assessment, actions: WarningActions): () => 
     actions.close();
   });
   dialog.showModal();
+  // The safe cancellation action is the initial focus, not the language selector.
+  buttons.querySelector('button')?.focus();
   return () => {
+    unlanguage();
+    language.dispose();
     dialog.close();
     host.remove();
-    if (previousFocus instanceof HTMLElement && previousFocus.isConnected) previousFocus.focus();
+    if (document.hasFocus() && previousFocus instanceof HTMLElement && previousFocus.isConnected)
+      previousFocus.focus();
   };
 }
