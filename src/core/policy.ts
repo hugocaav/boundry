@@ -10,6 +10,7 @@ export const DEFAULT_POLICY: PolicyConfig = {
   organization: 'Demo Organization',
   policies: {
     ssn: 'BLOCK',
+    token: 'BLOCK',
     email: 'WARN',
     phone: 'WARN',
     payment_card: 'REDACT',

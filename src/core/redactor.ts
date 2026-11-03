@@ -21,7 +21,11 @@ export function redact(text: string, findings: SensitiveFinding[]): string {
   let output = '';
   let cursor = 0;
   for (const r of ranges) {
-    const label = r.types.size === 1 ? [...r.types][0]!.toUpperCase() : 'SENSITIVE';
+    const label = r.types.has('token')
+      ? 'TOKEN'
+      : r.types.size === 1
+        ? [...r.types][0]!.toUpperCase()
+        : 'SENSITIVE';
     output += text.slice(cursor, r.start) + `[REDACTED_${label}]`;
     cursor = r.end;
   }

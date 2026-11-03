@@ -1,8 +1,8 @@
 import { performance } from 'node:perf_hooks';
 import { mkdir, writeFile } from 'node:fs/promises';
-import { detect } from '../src/core/detector';
-import { DEFAULT_POLICY } from '../src/core/policy';
-import { corpus } from '../tests/evaluation/corpus';
+import { assessDemo } from '../src/profile';
+const detect = (text: string) => assessDemo(text).findings;
+import { corpus } from '../tests/evaluation/demo-corpus';
 import { format } from 'prettier';
 
 let tp = 0,
@@ -14,7 +14,7 @@ let categoryTP = 0,
   categoryFN = 0;
 const errors: { id: string; expected: string[]; detected: string[] }[] = [];
 for (const row of corpus) {
-  const detected = new Set(detect(row.text, DEFAULT_POLICY.organizationRules).map((f) => f.type));
+  const detected = new Set(detect(row.text).map((f) => f.type));
   if (row.expected.length) {
     if (detected.size) tp++;
     else fn++;
@@ -23,12 +23,12 @@ for (const row of corpus) {
     else tn++;
   }
   for (const type of detected)
-    if (row.expected.includes(type)) categoryTP++;
+    if ((row.expected as readonly string[]).includes(type)) categoryTP++;
     else categoryFP++;
   for (const type of row.expected) if (!detected.has(type)) categoryFN++;
   if (
     row.expected.some((t) => !detected.has(t)) ||
-    [...detected].some((t) => !row.expected.includes(t))
+    [...detected].some((t) => !(row.expected as readonly string[]).includes(t))
   )
     errors.push({ id: row.id, expected: row.expected, detected: [...detected] });
 }
@@ -39,11 +39,11 @@ const latency = lengths.map((length) => {
     .repeat(Math.ceil(length / 24))
     .padEnd(length, ' ')
     .slice(0, length);
-  for (let i = 0; i < 20; i++) detect(text, DEFAULT_POLICY.organizationRules);
+  for (let i = 0; i < 20; i++) detect(text);
   const samples: number[] = [];
   for (let i = 0; i < 100; i++) {
     const start = performance.now();
-    detect(text, DEFAULT_POLICY.organizationRules);
+    detect(text);
     samples.push(performance.now() - start);
   }
   samples.sort((a, b) => a - b);
@@ -56,7 +56,7 @@ const latency = lengths.map((length) => {
 });
 const dense = 'SSN: 123-45-6789; '.repeat(5000).slice(0, 100_000);
 const denseStart = performance.now();
-const denseCount = detect(dense, DEFAULT_POLICY.organizationRules).length;
+const denseCount = detect(dense).length;
 const denseMs = performance.now() - denseStart;
 const report = {
   generatedAt: new Date().toISOString(),
@@ -89,7 +89,7 @@ const report = {
   },
   latency: {
     description:
-      'Node.js local detector only; default org rules, 20 warm-ups and 100 measurements per safe-text length. Excludes browser UI and storage.',
+      'Node.js local detector only; three-category demo profile, 20 warm-ups and 100 measurements per safe-text length. Excludes browser UI and storage.',
     safeText: latency,
     denseSynthetic: {
       characters: dense.length,

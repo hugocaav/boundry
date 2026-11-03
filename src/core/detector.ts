@@ -1,3 +1,4 @@
+import { ssnCandidates } from './ssn';
 import {
   LABELS,
   type OrganizationRule,
@@ -61,21 +62,10 @@ export function detect(
     if (m[1] !== '000' && m[1] !== '666' && Number(m[1]) < 900 && m[2] !== '00' && m[3] !== '0000')
       add('ssn', m.index, m.index + m[0].length, 'us-ssn');
   }
-  // Compact SSNs require explicit context; generic nine-digit numbers are not classified.
+  // Compact values use bounded nearby context instead of a fixed sentence template.
+  for (const { start, end } of ssnCandidates(text)) add('ssn', start, end, 'context-ssn');
   for (const m of text.matchAll(
-    /\b(?:SSN|social security(?: number)?)\s*[:=]?\s*(\d{3}[ \u2010-\u2015-]?\d{2}[ \u2010-\u2015-]?\d{4})(?!\d)/gi,
-  )) {
-    const v = m[1]!.replace(/\D/g, '');
-    if (
-      !['000', '666'].includes(v.slice(0, 3)) &&
-      Number(v.slice(0, 3)) < 900 &&
-      v.slice(3, 5) !== '00' &&
-      v.slice(5) !== '0000'
-    )
-      add('ssn', m.index + m[0].lastIndexOf(m[1]!), m.index + m[0].length, 'context-ssn');
-  }
-  for (const m of text.matchAll(
-    /\b[A-Z0-9._%+-]{1,64}@[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?(?:\.[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?){1,8}\b/gi,
+    /(?<![\p{L}\p{N}._%+-])[\p{L}\p{N}._%+-]{1,64}@[\p{L}\p{N}](?:[\p{L}\p{N}-]{0,61}[\p{L}\p{N}])?(?:\.[\p{L}\p{N}](?:[\p{L}\p{N}-]{0,61}[\p{L}\p{N}])?){1,8}(?![\p{L}\p{N}_-])/giu,
   ))
     add('email', m.index, m.index + m[0].length, 'email', 'medium');
   for (const m of text.matchAll(
@@ -127,11 +117,13 @@ export function detect(
     /\b(?:api[_ -]?(?:key|token)|access[_ -]?token|client[_ -]?secret)["']?\s*(?:=|:|\bis\b)\s*["']?([A-Za-z0-9_./+~=-]{12,})/gi,
   )) {
     const start = m.index + m[0].lastIndexOf(m[1]!);
-    add('api_key', start, start + m[1]!.length, 'assigned-secret');
+    const value = /["']/.test(text[start - 1] ?? '') ? m[1]! : m[1]!.replace(/[.!?]+$/, '');
+    if (value.length >= 12) add('api_key', start, start + value.length, 'assigned-secret');
   }
   for (const m of text.matchAll(/\bBearer\s+([A-Za-z0-9_./+~=-]{12,})/gi)) {
     const start = m.index + m[0].indexOf(m[1]!);
-    add('bearer_token', start, start + m[1]!.length, 'bearer');
+    const value = m[1]!.replace(/[.!?]+$/, '');
+    if (value.length >= 12) add('bearer_token', start, start + value.length, 'bearer');
   }
   for (const m of text.matchAll(
     /-----BEGIN (?:RSA |EC |OPENSSH |DSA |ENCRYPTED )?PRIVATE KEY-----/g,

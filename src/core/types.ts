@@ -1,5 +1,6 @@
 export const DATA_TYPES = [
   'ssn',
+  'token',
   'email',
   'phone',
   'payment_card',
@@ -38,10 +39,19 @@ export interface PolicyConfig {
 export interface Assessment {
   decision: Decision;
   findings: SensitiveFinding[];
-  reason?: 'too_long' | 'scan_error';
+  reason?:
+    | 'too_long'
+    | 'scan_error'
+    | 'attachments'
+    | 'sync_error'
+    | 'send_timeout'
+    | 'unavailable'
+    | 'file_sensitive'
+    | 'file_review';
 }
 export const LABELS: Record<SensitiveDataType, string> = {
   ssn: 'Social Security number',
+  token: 'Token',
   email: 'Email address',
   phone: 'Telephone number',
   payment_card: 'Payment card number',
