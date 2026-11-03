@@ -2,10 +2,28 @@ import { defineConfig } from 'wxt';
 
 export default defineConfig({
   manifest: {
-    name: 'Boundry — Core Protection Prototype',
-    description: 'Local sensitive-data checks before supported AI prompt submissions.',
-    version: '0.1.0',
+    name: 'Boundry',
+    description:
+      'Local sensitive-data checks before prompts and text files reach ChatGPT, Claude, Gemini or Copilot.',
+    version: '0.3.2',
     permissions: ['storage', 'activeTab'],
     action: { default_title: 'Boundry' },
+    web_accessible_resources: [
+      {
+        resources: ['fonts/dm-sans.ttf'],
+        matches: [
+          'https://chatgpt.com/*',
+          'https://chat.openai.com/*',
+          'https://claude.ai/*',
+          'https://gemini.google.com/*',
+          'https://copilot.microsoft.com/*',
+          'https://copilot.com/*',
+          'https://copilot.cloud.microsoft/*',
+          'https://m365.cloud.microsoft/*',
+          'http://localhost/*',
+          'http://127.0.0.1/*',
+        ],
+      },
+    ],
   },
 });
