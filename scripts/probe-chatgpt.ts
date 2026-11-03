@@ -18,7 +18,9 @@ const report: Record<string, unknown> = {
 try {
   const page = await context.newPage();
   await page.goto('https://chatgpt.com/', { waitUntil: 'domcontentloaded', timeout: 30_000 });
-  const composer = page.locator('#prompt-textarea');
+  const composer = page.locator(
+    '#prompt-textarea, [data-composer-body] .ProseMirror[role="textbox"][contenteditable="true"]',
+  );
   const found = await composer
     .waitFor({ state: 'visible', timeout: 10_000 })
     .then(() => true)

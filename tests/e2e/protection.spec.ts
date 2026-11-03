@@ -1,225 +1,205 @@
 import { test, expect } from './fixtures';
-import { scenarios } from '../../demo/scenarios';
-import { DEFAULT_POLICY } from '../../src/core/policy';
 import type { Page } from '@playwright/test';
-
-async function rows(page: Page): Promise<unknown[]> {
-  return page.request.get('/api/submissions').then((r) => r.json());
-}
+const ssn = 'Customer SSN: 123-45-6789.';
+const email = 'Draft a reply to alex@example.com.';
+const rows = async (p: Page) => (await p.request.get('/api/submissions')).json();
 test.beforeEach(async ({ page }) => {
   await page.request.delete('/api/submissions');
   await page.goto('/');
-  await expect(page.locator('#scenarios button')).toHaveCount(8);
+  await expect(page.locator('#scenarios button')).toHaveCount(6);
 });
-test('actual extension permits safe Enter submission', async ({ page }) => {
-  await page.locator('#prompt').fill(scenarios[0].text);
+test('safe Enter sends exactly once', async ({ page }) => {
+  await page.locator('#prompt').fill('Public synthetic question');
   await page.locator('#prompt').press('Enter');
   await expect(page.locator('#submissions li')).toHaveCount(1);
-  expect(await rows(page)).toHaveLength(1);
 });
-test('SSN Send click stops before any receiver request', async ({ page }) => {
-  let requests = 0;
-  page.on('request', (r) => {
-    if (r.url().endsWith('/api/submissions') && r.method() === 'POST') requests++;
-  });
-  await page.locator('#prompt').fill(scenarios[1].text);
+test('SSN blocks Send and repeated form submits', async ({ page }) => {
+  await page.locator('#prompt').fill(ssn);
   await page.getByRole('button', { name: 'Send message', exact: true }).click();
-  await expect(page.getByRole('dialog')).toBeVisible();
   await expect(page.getByText('SUBMISSION BLOCKED', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Send anyway' })).toHaveCount(0);
-  expect(requests).toBe(0);
+  for (let i = 0; i < 3; i++)
+    await page.locator('form').evaluate((f: HTMLFormElement) => f.requestSubmit());
   expect(await rows(page)).toEqual([]);
 });
-test('synthetic credential blocks Enter', async ({ page }) => {
-  await page.locator('#prompt').fill(scenarios[2].text);
+test('unknown high entropy token blocks', async ({ page }) => {
+  await page.locator('#prompt').fill('kR7mQ2vN9xL4pT8cW6yH3sD5');
   await page.locator('#prompt').press('Enter');
-  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect(page.getByRole('dialog')).toContainText('possible secret');
   expect(await rows(page)).toEqual([]);
 });
-test('redacts SSN and rechecks before sending sanitized text', async ({ page }) => {
+test('redaction waits for explicit send and transmitted body is sanitized', async ({ page }) => {
   const bodies: string[] = [];
   page.on('request', (r) => {
-    if (r.url().endsWith('/api/submissions') && r.method() === 'POST')
+    if (r.method() === 'POST' && r.url().endsWith('/api/submissions'))
       bodies.push(r.postData() ?? '');
   });
-  await page.locator('#prompt').fill(scenarios[1].text);
+  await page.locator('#prompt').fill(ssn);
   await page.locator('#prompt').press('Enter');
-  await page.getByRole('button', { name: 'Redact & continue' }).click();
+  await page.getByRole('button', { name: 'Redact draft' }).click();
+  await expect(page.locator('#prompt')).toHaveValue('Customer SSN: [REDACTED_SSN].');
+  expect(await rows(page)).toEqual([]);
+  await page.locator('#prompt').press('Enter');
   await expect(page.locator('#submissions li')).toHaveCount(1);
   expect(bodies).toHaveLength(1);
-  expect(bodies[0]).toContain('[REDACTED_SSN]');
-  expect(bodies[0]).not.toContain('123-45-6789');
-  await expect(page.locator('#prompt')).toHaveValue('Customer SSN: [REDACTED_SSN].');
+  expect(JSON.parse(bodies[0]!).text).toBe('Customer SSN: [REDACTED_SSN].');
 });
-test('customer identifier requires redaction and has no generic bypass', async ({ page }) => {
-  await page.locator('#prompt').fill(scenarios[3].text);
-  await page.locator('#prompt').press('Enter');
-  await expect(page.getByText('REDACTION REQUIRED', { exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Send anyway' })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Redact & continue' }).click();
-  await expect(page.locator('#submissions li')).toHaveCount(1);
-});
-test('password-policy context is allowed without warning', async ({ page }) => {
-  await page.locator('#prompt').fill(scenarios[4].text);
-  await page.locator('#prompt').press('Enter');
-  await expect(page.locator('#submissions li')).toHaveCount(1);
-  await expect(page.getByRole('dialog')).toHaveCount(0);
-});
-test('multiple findings are all redacted before receiver sees request', async ({ page }) => {
-  let body = '';
-  page.on('request', (r) => {
-    if (r.method() === 'POST' && r.url().endsWith('/api/submissions')) body = r.postData() ?? '';
-  });
-  await page.locator('#prompt').fill(scenarios[5].text);
-  await page.locator('#prompt').press('Enter');
-  await expect(page.getByRole('dialog').getByRole('listitem')).toHaveCount(3);
-  await page.getByRole('button', { name: 'Redact & continue' }).click();
-  await expect(page.locator('#submissions li')).toHaveCount(1);
-  for (const sensitive of ['123-45-6789', 'alex@example.com', 'ClinicDemoOnly123'])
-    expect(body).not.toContain(sensitive);
-});
-test('email warning permits explicit one-time consent and warns on next attempt', async ({
-  page,
-}) => {
-  await page.locator('#prompt').fill(scenarios[6].text);
+test('email approval lasts one attempt', async ({ page }) => {
+  await page.locator('#prompt').fill(email);
   await page.locator('#prompt').press('Enter');
   await page.getByRole('button', { name: 'Send anyway' }).click();
   await expect(page.locator('#submissions li')).toHaveCount(1);
+  await page.waitForTimeout(800);
   await page.locator('#prompt').press('Enter');
   await expect(page.getByRole('dialog')).toBeVisible();
   expect(await rows(page)).toHaveLength(1);
 });
-test('repeated Enter, click and requestSubmit attempts cannot bypass block', async ({ page }) => {
-  await page.locator('#prompt').fill(scenarios[1].text);
+test('changed text invalidates approval', async ({ page }) => {
+  await page.locator('#prompt').fill(email);
   await page.locator('#prompt').press('Enter');
-  for (let i = 0; i < 4; i++)
-    await page.locator('#composer-form').evaluate((form: HTMLFormElement) => form.requestSubmit());
-  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
-  await page.locator('#prompt').press('Enter');
-  await expect(page.getByRole('dialog')).toBeVisible();
+  // Exercise the stale action in the same turn as the mutation, before the observer
+  // dismisses the invalid review. Waiting for a stable animated button would race that dismissal.
+  await page
+    .getByRole('button', { name: 'Send anyway' })
+    .evaluate((button: HTMLButtonElement, s) => {
+      document.querySelector<HTMLTextAreaElement>('#prompt')!.value = s;
+      button.click();
+    }, ssn);
   expect(await rows(page)).toEqual([]);
-});
-test('contenteditable replacement is protected and redaction sends only sanitized content', async ({
-  page,
-}) => {
-  await page.getByRole('button', { name: 'Use contenteditable composer' }).click();
-  await page.locator('#prompt').fill(scenarios[1].text);
   await page.locator('#prompt').press('Enter');
-  await expect(page.getByRole('dialog')).toBeVisible();
-  expect(await rows(page)).toEqual([]);
-  await page.getByRole('button', { name: 'Redact & continue' }).click();
-  await expect(page.locator('#submissions li')).toHaveCount(1);
-  await expect(page.locator('#prompt')).toHaveText('Customer SSN: [REDACTED_SSN].');
+  await expect(page.getByText('SUBMISSION BLOCKED', { exact: true })).toBeVisible();
 });
-test('Shift Enter inserts a newline and does not send', async ({ page }) => {
-  await page.locator('#prompt').fill('Public question');
+test('Shift Enter and IME do not submit', async ({ page }) => {
+  await page.locator('#prompt').fill(ssn);
   await page.locator('#prompt').press('Shift+Enter');
-  expect(await rows(page)).toEqual([]);
-  await expect(page.getByRole('dialog')).toHaveCount(0);
-});
-test('IME composing Enter is not treated as a send attempt', async ({ page }) => {
-  await page.locator('#prompt').fill(scenarios[1].text);
   await page
     .locator('#prompt')
     .dispatchEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true });
   expect(await rows(page)).toEqual([]);
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
-test('newly introduced blocking text invalidates an email consent', async ({ page }) => {
-  await page.locator('#prompt').fill(scenarios[6].text);
+test('Escape keeps draft and repeated attempt blocks', async ({ page }) => {
+  await page.locator('#prompt').fill(ssn);
   await page.locator('#prompt').press('Enter');
-  await page.locator('#prompt').evaluate((el: HTMLTextAreaElement, text) => {
-    el.value = text;
-  }, scenarios[1].text);
-  await page.getByRole('button', { name: 'Send anyway' }).click();
-  expect(await rows(page)).toEqual([]);
-  await page.locator('#prompt').press('Enter');
-  await expect(page.getByText('SUBMISSION BLOCKED', { exact: true })).toBeVisible();
-});
-test('oversized prompt blocks without a redaction bypass', async ({ page }) => {
-  await page.locator('#prompt').fill('x'.repeat(100_001));
-  await page.locator('#prompt').press('Enter');
-  await expect(page.getByText('This prompt could not be checked')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Redact & continue' })).toHaveCount(0);
-  expect(await rows(page)).toEqual([]);
-});
-test('dialog is keyboard accessible and Escape returns focus', async ({ page }) => {
-  await page.locator('#prompt').fill(scenarios[1].text);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#prompt')).toBeFocused();
+  await expect(page.locator('#prompt')).toHaveValue(ssn);
   await page.locator('#prompt').press('Enter');
   await expect(page.getByRole('dialog')).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(page.locator('#prompt')).toBeFocused();
-});
-test('settings page validates JSON and updates active policy', async ({
-  page,
-  context,
-  extensionId,
-}) => {
-  const options = await context.newPage();
-  await options.goto(`chrome-extension://${extensionId}/options.html`);
-  await expect(options.locator('#save')).toBeEnabled();
-  await options.locator('#policy').fill('{');
-  await options.locator('#save').click();
-  await expect(options.locator('#status')).toHaveText(/Invalid JSON/);
-  await options.locator('#policy').fill(
-    JSON.stringify({
-      ...DEFAULT_POLICY,
-      organization: 'Clinic Test',
-      policies: { ...DEFAULT_POLICY.policies, email: 'BLOCK' },
-    }),
-  );
-  await options.locator('#save').click();
-  await expect(options.locator('#status')).toHaveText('Settings saved on this device.');
-  await options.close();
-  await page.locator('#prompt').fill(scenarios[6].text);
-  await page.locator('#prompt').press('Enter');
-  await expect(page.getByText('SUBMISSION BLOCKED', { exact: true })).toBeVisible();
   expect(await rows(page)).toEqual([]);
 });
-test('disabling protection is explicit and allows unscanned synthetic sends', async ({
-  page,
-  context,
-  extensionId,
-}) => {
-  const options = await context.newPage();
-  await options.goto(`chrome-extension://${extensionId}/options.html`);
-  await expect(options.locator('#save')).toBeEnabled();
-  await options.locator('#enabled').uncheck();
-  await options.locator('#save').click();
-  await expect(options.locator('#status')).toHaveText('Settings saved on this device.');
-  await options.close();
-  await page.locator('#prompt').fill(scenarios[1].text);
+test('empty and oversized input cannot send', async ({ page }) => {
+  await page.locator('#prompt').press('Enter');
+  expect(await rows(page)).toEqual([]);
+  await page.locator('#prompt').fill('x'.repeat(100001));
+  await page.locator('#prompt').press('Enter');
+  await expect(page.getByRole('dialog')).toContainText('100,000');
+  await expect(page.getByRole('button', { name: 'Redact draft' })).toHaveCount(0);
+});
+test('host mutation during redaction cannot send', async ({ page }) => {
+  await page.locator('#prompt').evaluate((e: HTMLTextAreaElement) =>
+    e.addEventListener('input', () => {
+      if (e.value.includes('[REDACTED')) e.value = 'SSN 321-54-9876';
+    }),
+  );
+  await page.locator('#prompt').fill(ssn);
+  await page.locator('#prompt').press('Enter');
+  await page.getByRole('button', { name: 'Redact draft' }).click();
+  await expect(page.getByRole('dialog')).toContainText('editor did not confirm');
+  expect(await rows(page)).toEqual([]);
+});
+test('policy prose and unregistered IDs still send', async ({ page }) => {
+  await page.locator('#prompt').fill('Our password policy requires strong passwords. CUST-1042');
   await page.locator('#prompt').press('Enter');
   await expect(page.locator('#submissions li')).toHaveCount(1);
 });
-test('no raw prompts persist in extension storage or demo browser storage', async ({
+test('settings offer fixed categories, company terms and explicit disable', async ({
   page,
   context,
   extensionId,
 }) => {
-  await page.locator('#prompt').fill(scenarios[1].text);
-  await page.locator('#prompt').press('Enter');
-  await expect(page.getByRole('dialog')).toBeVisible();
   const options = await context.newPage();
   await options.goto(`chrome-extension://${extensionId}/options.html`);
-  const stored = await options.evaluate(async () => {
-    return JSON.stringify(
+  await expect(options.locator('#enabled')).toBeEnabled();
+  await expect(options.locator('#terms')).toBeEnabled();
+  await options.locator('#enabled').uncheck();
+  await expect(options.locator('#status')).toHaveText('Settings saved on this device.');
+  await page.locator('#prompt').fill(ssn);
+  await page.locator('#prompt').press('Enter');
+  await expect(page.locator('#submissions li')).toHaveCount(1);
+});
+test('no raw prompts in storage or external detector requests', async ({
+  page,
+  context,
+  extensionId,
+}) => {
+  const external: string[] = [];
+  page.on('request', (r) => {
+    if (new URL(r.url()).hostname !== '127.0.0.1') external.push(r.url());
+  });
+  await page.locator('#prompt').fill(ssn);
+  await page.locator('#prompt').press('Enter');
+  const options = await context.newPage();
+  await options.goto(`chrome-extension://${extensionId}/options.html`);
+  const stored = await options.evaluate(async () =>
+    JSON.stringify(
       await (
         globalThis as unknown as {
-          chrome: { storage: { local: { get: (key: null) => Promise<unknown> } } };
+          chrome: { storage: { local: { get: (k: null) => Promise<unknown> } } };
         }
       ).chrome.storage.local.get(null),
-    );
-  });
-  expect(stored).not.toContain('123-45-6789');
-  expect(await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }))).toBe(
-    '{}',
+    ),
   );
+  expect(stored).not.toContain('123-45-6789');
+  expect(await page.evaluate(() => JSON.stringify({ ...localStorage }))).not.toContain(
+    '123-45-6789',
+  );
+  expect(external).toEqual([]);
 });
-test('popup opens with categories and policy', async ({ context, extensionId }) => {
+
+test('invalid stored legacy config restores enabled blocking', async ({
+  context,
+  page,
+  extensionId,
+}) => {
+  const options = await context.newPage();
+  await options.goto(`chrome-extension://${extensionId}/options.html`);
+  await options.evaluate(async () => {
+    await (
+      globalThis as unknown as {
+        chrome: { storage: { local: { set: (v: unknown) => Promise<void> } } };
+      }
+    ).chrome.storage.local.set({
+      settings: { enabled: false, policy: { organization: 'Invalid', policies: { ssn: 'TYPO' } } },
+    });
+  });
+  await page.reload();
+  await page.locator('#prompt').fill(ssn);
+  await page.locator('#prompt').press('Enter');
+  await expect(page.getByRole('dialog')).toBeVisible();
+  expect(await rows(page)).toEqual([]);
+});
+test('Enter outside composer never triggers checks', async ({ page }) => {
+  await page.locator('#prompt').fill(ssn);
+  await page.locator('h1').click();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(await rows(page)).toEqual([]);
+});
+
+test('popup groups every category under Block or Review without old organization rules', async ({
+  context,
+  extensionId,
+}) => {
   const popup = await context.newPage();
   await popup.goto(`chrome-extension://${extensionId}/popup.html`);
-  await expect(popup.locator('#state')).toHaveText('Protection enabled');
-  await expect(popup.locator('#organization')).toHaveText('Demo Organization');
+  await expect(popup.locator('.rule')).toHaveCount(2);
+  await expect(popup.locator('.rule').first()).toHaveText(
+    'Social Security number · Tokens & API keys · Passwords · Private keys · Payment cardsBlock',
+  );
+  await expect(popup.locator('.rule').last()).toHaveText(
+    'Email addresses · Phone numbers · Company termsReview',
+  );
+  await expect(popup.locator('.rules')).not.toContainText('Organization rules');
+  await expect(popup.locator('body')).not.toContainText('Â');
 });

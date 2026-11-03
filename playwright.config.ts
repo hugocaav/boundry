@@ -1,6 +1,8 @@
 import { defineConfig } from '@playwright/test';
 export default defineConfig({
   testDir: './tests/e2e',
+  // Real-Lexical check loads the library from esm.sh; opt in with LEXICAL=1.
+  testIgnore: process.env.LEXICAL ? [] : ['**/lexical.spec.ts'],
   outputDir: './test-results/browser',
   fullyParallel: false,
   workers: 1,

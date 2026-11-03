@@ -1,5 +1,5 @@
 import { scenarios } from './scenarios';
-import '../src/ui/shared.css';
+import './base.css';
 import './style.css';
 
 const form = document.querySelector<HTMLFormElement>('#composer-form')!;
@@ -54,12 +54,15 @@ form.addEventListener('submit', (event) => {
   const text = read();
   if (!text.trim()) return;
   void (async () => {
+    composer().setAttribute('data-boundry-submission-state', 'pending');
     const result = await fetch('/api/submissions', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ text }),
     });
     if (!result.ok) throw new Error();
+    composer().setAttribute('data-boundry-submission-state', 'accepted');
+    setTimeout(() => composer().removeAttribute('data-boundry-submission-state'), 300);
     document.querySelector('#response')!.textContent =
       'Submission received by the controlled endpoint. Simulated assistant: I can help with that request. No external AI service was contacted.';
     await refreshLog();
