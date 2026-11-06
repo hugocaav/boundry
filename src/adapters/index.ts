@@ -9,6 +9,9 @@ export interface SiteAdapter {
 
   isSend(target: Element, composer: Composer): boolean;
 
+  /** A send-like control in the composer that isSend could not single out (checked, never trusted). */
+  looksLikeSend?(target: Element, composer: Composer): boolean;
+
   isSubmit(target: Element, composer: Composer): boolean;
 
   attachments(composer: Composer): boolean;
@@ -172,6 +175,16 @@ function siteAdapter(site: Site): SiteAdapter {
     isSend(target, c) {
       const button = this.sendButton(c);
       return Boolean(button && target.closest('button') === button);
+    },
+
+    looksLikeSend(target, c) {
+      const button = target.closest('button');
+      return Boolean(
+        button &&
+        scope(c)?.contains(button) &&
+        button.matches(site.send) &&
+        !button.matches(site.stop),
+      );
     },
 
     isSubmit: (target, c) => target === c.closest('form'),

@@ -8,7 +8,7 @@ import type { Settings } from './settings';
 import type { ActivityEvent } from './activity';
 import { onLanguageChange, t } from './i18n';
 
-export const VERSION = '0.3.2';
+export const VERSION = '0.3.3';
 const TEXT_FILE =
   /\.(txt|csv|tsv|json|jsonl|md|markdown|log|xml|ya?ml|ini|cfg|conf|env|sql|html?|css|js|ts|py|java|cs|go|rb|php|sh)$/i;
 const MAX_FILE_BYTES = 5_000_000;
@@ -36,6 +36,8 @@ export function installProtection(adapter: SiteAdapter, initial: Settings) {
   let filesAt = 0;
   const replayed = new WeakSet<Event>();
   let noticeCopy: (() => string) | undefined;
+  // A paste notice appears before the pasted text lands, so only an emptied box clears it.
+  let noticeHadText = false;
   const report = (event: ActivityEvent, findings: SensitiveFinding[]) => {
     const categories = [...new Set(findings.map((f) => f.type as string))].filter((c) =>
       (CATEGORIES as string[]).includes(c),
@@ -51,6 +53,7 @@ export function installProtection(adapter: SiteAdapter, initial: Settings) {
     notice.setAttribute('role', 'status');
     notice.textContent = copy();
     noticeCopy = copy;
+    noticeHadText = false;
     // Float above the composer instead of joining the site's layout, which stretched or hid it.
     const box = c.getBoundingClientRect();
     notice.style.cssText = `position:fixed;z-index:2147483646;left:${Math.max(8, box.left)}px;max-width:min(${Math.max(160, box.width)}px,calc(100vw - 16px));box-sizing:border-box;font:500 12px/1.4 'Boundry DM Sans',sans-serif;color:#fff;background:#0086a8;padding:6px 10px;border-radius:6px;box-shadow:0 2px 8px #0003;pointer-events:none`;
@@ -222,9 +225,19 @@ export function installProtection(adapter: SiteAdapter, initial: Settings) {
       ) {
         stop();
         error = 'unavailable';
+        // Still explain a sensitive draft: find the editor next to the control that was used.
+        let editor = target.closest<HTMLElement>(adapter.guard.editor);
+        for (let n = target.parentElement, i = 0; !editor && n && i < 10; n = n.parentElement, i++)
+          editor = n.querySelector<HTMLElement>(adapter.guard.editor);
+        const found = editor ? assessDemo(readComposer(editor), settings.terms) : undefined;
+        if (found?.findings.length && !closeDialog) {
+          report(found.decision === 'BLOCK' ? 'blocked' : 'warned', found.findings);
+          closeDialog = showWarning({ ...found, decision: 'BLOCK' }, { close });
+        }
       }
       return;
     }
+    let uncertain = false;
     if (event instanceof KeyboardEvent) {
       if (
         event.key !== 'Enter' ||
@@ -235,25 +248,34 @@ export function installProtection(adapter: SiteAdapter, initial: Settings) {
       )
         return;
     } else if (event.type === 'click') {
-      if (!adapter.isSend(target, c)) return;
+      // A send-like button we cannot pin down as THE Send button is still checked for sensitive data.
+      if (!adapter.isSend(target, c)) {
+        if (!adapter.looksLikeSend?.(target, c)) return;
+        uncertain = true;
+      }
     } else if (event.type === 'submit') {
       if (!adapter.isSubmit(target, c)) return;
     } else return;
-    if (!ready) {
+    const text = readComposer(c);
+    // Never block silently: if the draft holds sensitive data, show the dialog even when the attempt
+    // is stopped for another reason (settings loading, site busy, previous send still pending).
+    const explain = () => {
       stop();
+      const found = assessDemo(text, settings.terms);
+      if (found.findings.length && !(review && matches(review))) warn(found, c);
+    };
+    if (!ready) return explain();
+    if (!settings.enabled) return;
+    if (uncertain) {
+      if (assessDemo(text, settings.terms).findings.length) explain();
       return;
     }
-    if (!settings.enabled) return;
-    const text = readComposer(c);
     const attached = adapter.attachments(c);
     if (!text.trim() && !(attached && files === 'clean')) {
       stop();
       return;
     }
-    if (adapter.unsupported() || adapter.sending(c)) {
-      stop();
-      return;
-    }
+    if (adapter.unsupported() || adapter.sending(c)) return explain();
     if (pending) {
       if (
         matches(pending) &&
@@ -264,8 +286,7 @@ export function installProtection(adapter: SiteAdapter, initial: Settings) {
         pending.types.add(event.type);
         return;
       }
-      stop();
-      return;
+      return explain();
     }
     if (
       last &&
@@ -488,6 +509,12 @@ export function installProtection(adapter: SiteAdapter, initial: Settings) {
   const check = () => {
     renderStatus();
     if (disposed) return;
+    const notice = document.querySelector('[data-boundry-notice]');
+    if (notice) {
+      const c = adapter.composer();
+      if (c && readComposer(c).trim()) noticeHadText = true;
+      else if (noticeHadText) notice.remove();
+    }
     if (review && !matches(review)) close();
     if (files !== 'none' && Date.now() - filesAt > 5000) {
       const c = adapter.composer();

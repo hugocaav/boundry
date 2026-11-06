@@ -1,6 +1,6 @@
-# Three-minute demo — Boundry v0.3.2
+# Three-minute demo — Boundry v0.3.3
 
-Before the meeting: Boundry 0.3.2 reloaded in Edge, ChatGPT tab reloaded, badge **Boundry active**, company terms `Acme Corporation` saved, activity cleared, `docs/test-files/` open in Explorer. Synthetic data only.
+Before the meeting: Boundry 0.3.3 reloaded in Edge, ChatGPT tab reloaded, badge **Boundry active**, company terms `Acme Corporation` saved, activity cleared, `docs/test-files/` open in Explorer. Synthetic data only.
 
 | Time      | Action                                                                                          | Expected                                                  |
 | --------- | ----------------------------------------------------------------------------------------------- | --------------------------------------------------------- |

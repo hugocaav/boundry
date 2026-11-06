@@ -326,3 +326,96 @@ test.describe('demo page features', () => {
     await expect(popup.locator('#stat-blocked')).toHaveText('0');
   });
 });
+
+// Every way a send can be stopped must still show the dialog when the draft is sensitive:
+// a silent block looks like a broken product (seen in a live demo).
+test.describe('never block silently', () => {
+  test('site still answering: sensitive text shows the dialog', async ({ context, page }) => {
+    const bodies = await site(context, 'https://gemini.google.com', gemini, '/_/model');
+    await page.goto('https://gemini.google.com/app');
+    await page.locator('.trailing').evaluate((el) => {
+      const stop = document.createElement('button');
+      stop.setAttribute('aria-label', 'Stop response');
+      stop.textContent = 'Stop';
+      el.append(stop);
+    });
+    await geminiBox(page).fill('mi SSN es 123456789');
+    await geminiBox(page).press('Enter');
+    await expect(page.getByText('SUBMISSION BLOCKED', { exact: true })).toBeVisible();
+    expect(bodies).toEqual([]);
+  });
+  test('previous send not yet confirmed: new sensitive text shows the dialog', async ({
+    context,
+    page,
+  }) => {
+    const bodies: string[] = [];
+    await context.route('https://claude.ai/**', async (route) => {
+      if (new URL(route.request().url()).pathname === '/api/append_message') {
+        bodies.push(JSON.parse(route.request().postData()!).text);
+        await new Promise((r) => setTimeout(r, 4000)); // slow site: editor not cleared yet
+        await route.fulfill({ status: 200, body: '{}' });
+      } else await route.fulfill({ status: 200, body: claude, contentType: 'text/html' });
+    });
+    await page.goto('https://claude.ai/new');
+    const editor = page.getByRole('textbox', { name: 'Write your prompt to Claude' });
+    await editor.fill('Explain hashing');
+    await editor.press('Enter');
+    await expect.poll(() => bodies).toEqual(['Explain hashing']);
+    await editor.fill('mi SSN es 123456789');
+    await editor.press('Enter');
+    await expect(page.getByText('SUBMISSION BLOCKED', { exact: true })).toBeVisible();
+    expect(bodies).toEqual(['Explain hashing']);
+  });
+  test('composer not recognized: Enter and Send still explain', async ({ context, page }) => {
+    const bodies = await site(context, 'https://gemini.google.com', gemini, '/_/model');
+    await page.goto('https://gemini.google.com/app');
+    await page
+      .locator('rich-textarea')
+      .evaluate((el) => el.parentElement!.append(el.cloneNode(true)));
+    const first = page.getByRole('textbox', { name: 'Enter a prompt for Gemini' }).first();
+    await first.fill('My API token is BOUNDRY_TEST_TOKEN_0123456789ABCDEF');
+    await first.press('Enter');
+    await expect(page.getByRole('dialog')).toContainText('Tokens & API keys');
+    await expect(page.locator('boundry-status')).toHaveText('Boundry unavailable');
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await page.getByRole('button', { name: 'Send message' }).click();
+    await expect(page.getByRole('dialog')).toContainText('Tokens & API keys');
+    expect(bodies).toEqual([]);
+  });
+  test('two Send-like buttons: the click is still checked', async ({ context, page }) => {
+    const bodies = await site(context, 'https://gemini.google.com', gemini, '/_/model');
+    await page.goto('https://gemini.google.com/app');
+    await page.locator('.trailing').evaluate((el) => {
+      const twin = document.createElement('button');
+      twin.setAttribute('aria-label', 'Send message');
+      twin.textContent = 'Send (variant)';
+      el.append(twin);
+    });
+    const send = page.getByRole('button', { name: 'Send message' }).first();
+    await geminiBox(page).fill('Card 4111 1111 1111 1111');
+    await send.click();
+    await expect(page.getByRole('dialog')).toContainText('Payment cards');
+    expect(bodies).toEqual([]);
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await geminiBox(page).fill('Explain hashing');
+    await send.click();
+    await expect.poll(() => bodies).toEqual([{ text: 'Explain hashing', files: [] }]);
+  });
+  test('the paste notice disappears as soon as the box is emptied', async ({ context, page }) => {
+    await site(context, 'https://gemini.google.com', gemini, '/_/model');
+    await page.goto('https://gemini.google.com/app');
+    await geminiBox(page).click();
+    await geminiBox(page).evaluate((el) => {
+      const dt = new DataTransfer();
+      dt.setData('text/plain', 'mail ana@example.com');
+      el.dispatchEvent(
+        new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: dt }),
+      );
+      document.execCommand('insertText', false, 'mail ana@example.com');
+    });
+    await expect(page.locator('[data-boundry-notice]')).toBeVisible();
+    await page.keyboard.press('Control+A');
+    await page.keyboard.press('Backspace');
+    await expect(page.locator('[data-boundry-notice]')).toHaveCount(0, { timeout: 500 });
+  });
+});
