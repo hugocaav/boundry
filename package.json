@@ -1,6 +1,6 @@
 {
   "name": "boundry",
-  "version": "0.3.3",
+  "version": "0.4.1",
   "private": true,
   "type": "module",
   "description": "Boundry: local sensitive-data checks for AI chat sites",
@@ -22,7 +22,9 @@
     "check": "npm run typecheck && npm run lint && npm test && npm run build && npm run demo:build",
     "verify": "npm run check && npm run format:check && npm run test:e2e && npm run evaluate && tsx scripts/summarize-tests.ts",
     "screenshots": "tsx scripts/capture-demo.ts",
-    "probe:chatgpt": "tsx scripts/probe-chatgpt.ts"
+    "probe:chatgpt": "tsx scripts/probe-chatgpt.ts",
+    "demo:files": "tsx scripts/make-demo-files.ts",
+    "bench:files": "tsx scripts/bench-files.ts"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
@@ -37,5 +39,9 @@
     "vite": "8.3.4",
     "vitest": "5.0.5",
     "wxt": "0.21.4"
+  },
+  "dependencies": {
+    "fflate": "0.8.3",
+    "pdfjs-dist": "6.4.299"
   }
 }

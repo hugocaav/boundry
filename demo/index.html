@@ -61,6 +61,15 @@
               ><button class="primary" type="submit" data-boundry-send>Send message</button>
             </div>
           </form>
+          <div class="attach" id="attach-zone">
+            <label for="attachments"
+              ><strong>Attach files</strong>
+              <span class="muted"
+                >Like ChatGPT, this page uploads a file the moment it is chosen or dropped.</span
+              ></label
+            >
+            <input id="attachments" type="file" multiple />
+          </div>
           <div class="test-controls">
             <button id="mode" type="button">Use contenteditable composer</button
             ><span class="muted" id="mode-state">Textarea mode</span>
@@ -80,10 +89,23 @@
         <ol id="submissions" aria-live="polite"></ol>
         <p id="empty" class="muted">No submissions received.</p>
       </section>
+      <section class="receiver">
+        <div>
+          <p class="eyebrow">Upload endpoint</p>
+          <h2>Files that reached the receiver</h2>
+          <p class="muted">
+            Name, size and SHA-256 of every uploaded file, and whether it contains any synthetic
+            demo secret. File contents are never displayed.
+          </p>
+        </div>
+        <button id="clear-uploads">Clear upload log</button>
+        <ol id="uploads" aria-live="polite"></ol>
+        <p id="no-uploads" class="muted">No files received.</p>
+      </section>
       <footer>
-        <strong>Boundry v0.1 — Core Protection Prototype</strong><br />Text-only checks on
-        recognized composers. No protection for attachments, native applications, unsupported sites,
-        or adversarial bypasses. No real AI provider is called here.
+        <strong>Boundry — controlled demo</strong><br />Synthetic data only. Attachments are
+        inspected locally before this page receives them; native applications, unsupported sites and
+        adversarial bypasses are out of scope. No real AI provider is called here.
       </footer>
     </main>
     <script type="module" src="./main.ts"></script>

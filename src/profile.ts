@@ -51,7 +51,7 @@ export function assessDemo(text: string, terms: readonly string[] = []): Assessm
     // Explicit credential context wins over heuristic exclusions such as URLs.
     // The label must directly precede the operator: "token expiry is …" is prose, not an assignment.
     for (const m of text.matchAll(
-      /\b(?:api[_ -]?(?:key|token)|access[_ -]?token|client[_ -]?secret|token|clave(?: de)? api|token de acceso)\b["']?[ \t]*(?:=|:|\bis\b|\bes\b)\s*:?\s*[("']?([^\s"'`,;<>(){}\u005b\u005d]{12,})/giu,
+      /\b(?:api[_ -]?(?:key|token)|access[_ -]?token|client[_ -]?secret|token|credential|secret|credencial|secreto|clave(?: de)? api|token de acceso)\b["']?[ \t]*(?:=|:|\bis\b|\bes\b)\s*:?\s*[("']?([^\s"'`,;<>(){}\u005b\u005d]{12,})/giu,
     )) {
       const start = m.index + m[0].lastIndexOf(m[1]!);
       const value = /["']/.test(text[start - 1] ?? '') ? m[1]! : m[1]!.replace(/[.!?]+$/, '');

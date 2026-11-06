@@ -22,6 +22,9 @@ export interface SiteAdapter {
 
   /** Send controls and editors that stay blocked while no single composer is recognized. */
   guard?: { send: string; editor: string };
+
+  /** The visible message box around the editor (notices float above it). */
+  frame?(composer: Composer): Element | null;
 }
 
 const visible = (el: HTMLElement) => el.isConnected && el.getClientRects().length > 0;
@@ -196,6 +199,8 @@ function siteAdapter(site: Site): SiteAdapter {
     unsupported: () => Boolean(site.unsupported && document.querySelector(site.unsupported)),
 
     guard: site.guard,
+
+    frame: scope,
   };
 }
 
@@ -217,6 +222,8 @@ export function resolveAdapter(location: Pick<Location, 'hostname' | 'port'>): S
       sending: (c) => c.getAttribute('data-boundry-submission-state') === 'accepted',
 
       unsupported: () => false,
+
+      frame: (c) => c.closest('form'),
     };
 
   const site = SITES.find((s) => s.hosts.includes(location.hostname));

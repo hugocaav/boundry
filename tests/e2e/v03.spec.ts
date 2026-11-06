@@ -119,15 +119,24 @@ test.describe('Gemini (modeled)', () => {
     await page.getByRole('button', { name: 'Attach anyway' }).click();
     await expect(page.locator('uploader-file-preview')).toHaveText('contacts.txt');
   });
-  test('non-text files still keep Send blocked until removed', async ({ context, page }) => {
+  test('uninspectable files never reach the page; text still sends', async ({ context, page }) => {
     const bodies = await site(context, 'https://gemini.google.com', gemini, '/_/model');
     await page.goto('https://gemini.google.com/app');
-    await page.locator('#file').setInputFiles(file('photo.png', 'image/png', 'PNG'));
-    await expect(page.locator('uploader-file-preview')).toHaveCount(1);
-    await geminiBox(page).fill('What is in this picture?');
+    // Real PNG signature: the type comes from the bytes, not the name.
+    const png = {
+      name: 'photo.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from([0x89, 0x50, 0x4e, 0x47, 1, 2]),
+    };
+    await page.locator('#file').setInputFiles(png);
+    await expect(page.getByRole('dialog')).toContainText('File could not be safely inspected');
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await expect(page.locator('uploader-file-preview')).toHaveCount(0);
+    await geminiBox(page).fill('What is a good picture caption?');
     await geminiBox(page).press('Enter');
-    await expect(page.getByRole('dialog')).toContainText('Remove the attachment');
-    expect(bodies).toEqual([]);
+    await expect
+      .poll(() => bodies)
+      .toEqual([{ text: 'What is a good picture caption?', files: [] }]);
   });
   test('drag-and-drop is scanned too', async ({ context, page }) => {
     await site(context, 'https://gemini.google.com', gemini, '/_/model');
@@ -418,4 +427,38 @@ test.describe('never block silently', () => {
     await page.keyboard.press('Backspace');
     await expect(page.locator('[data-boundry-notice]')).toHaveCount(0, { timeout: 500 });
   });
+});
+
+test('the paste notice sits above the whole message box, even for long text', async ({
+  context,
+  page,
+}) => {
+  // ChatGPT-shaped: the box sits low on the page, grows with the text, then scrolls internally.
+  const html = `<!doctype html><html><body style="margin:0;height:100vh;display:flex;flex-direction:column;justify-content:flex-end">
+<form style="margin:0 40px 40px"><div data-composer-body style="border:1px solid #888;border-radius:24px;padding:16px">
+<div style="max-height:220px;overflow:auto"><div class="ProseMirror" role="textbox" aria-label="Ask ChatGPT" contenteditable="true" style="white-space:pre-wrap"></div></div>
+<button type="submit" data-testid="send-button" aria-label="Send prompt">Send</button></div></form></body></html>`;
+  await context.route('https://chatgpt.com/**', (route) =>
+    route.fulfill({ status: 200, body: html, contentType: 'text/html' }),
+  );
+  await page.goto('https://chatgpt.com/');
+  const editor = page.getByRole('textbox', { name: 'Ask ChatGPT' });
+  const long = `Hi team, our contact is jane.smith@example.com. ${'Routine context about the account and the quarter. '.repeat(40)}SSN 123-45-6789.`;
+  await editor.click();
+  await editor.evaluate((el, text) => {
+    const dt = new DataTransfer();
+    dt.setData('text/plain', text);
+    el.dispatchEvent(
+      new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: dt }),
+    );
+    document.execCommand('insertText', false, text);
+  }, long);
+  const notice = page.locator('[data-boundry-notice]');
+  await expect(notice).toBeVisible();
+  await page.waitForTimeout(400); // let the box finish growing and the notice follow it
+  const box = (await page.locator('[data-composer-body]').boundingBox())!;
+  const tip = (await notice.boundingBox())!;
+  expect(tip.y + tip.height).toBeLessThanOrEqual(box.y);
+  expect(tip.x).toBeGreaterThanOrEqual(box.x - 1);
+  await page.screenshot({ path: 'docs/results/v04-notice-above-box.png' });
 });

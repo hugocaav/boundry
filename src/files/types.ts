@@ -1,0 +1,45 @@
+import type { SensitiveFinding } from '../core/types';
+
+export type FileReason =
+  | 'unsupported_type' // binary or unknown format
+  | 'image' // images need OCR, which is not implemented
+  | 'encrypted' // password-protected PDF or OOXML
+  | 'legacy_office' // .doc/.xls/.ppt (CFB container)
+  | 'rtf'
+  | 'archive' // zip that is not a Word/Excel/PowerPoint document
+  | 'too_large'
+  | 'too_many'
+  | 'no_text' // e.g. a scanned PDF without a text layer
+  | 'malformed'
+  | 'timeout'
+  | 'error'
+  // Partial inspection: text was read, but part of the original could not be.
+  | 'images'
+  | 'embedded'
+  | 'macros'
+  | 'unreadable'; // text that could not be decoded (e.g. PDF fonts without Unicode maps)
+
+/** Output of a format extractor. No text means the file could not be inspected at all. */
+export interface Extraction {
+  format?: string;
+  text?: string;
+  /** True only when every byte of the original that the site could read was inspected. */
+  complete?: boolean;
+  reason?: FileReason;
+}
+
+export type FileStatus = 'clean' | 'warning' | 'blocked' | 'unscannable' | 'error';
+
+export interface FileInspection {
+  name: string;
+  /** In-memory copy of exactly the bytes that were inspected; only this is ever delivered. */
+  file: File;
+  format: string;
+  status: FileStatus;
+  /** False when images/embedded objects/etc. could not be inspected: the original is never delivered. */
+  scanComplete: boolean;
+  findings: SensitiveFinding[];
+  reason?: FileReason;
+  /** Extracted text (sanitized copies are built from it). Absent when nothing could be read. */
+  text?: string;
+}

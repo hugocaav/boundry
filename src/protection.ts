@@ -1,5 +1,5 @@
 import { browser } from 'wxt/browser';
-import { assessDemo, assessFile, CATEGORIES } from './profile';
+import { assessDemo, CATEGORIES } from './profile';
 import { redact } from './core/redactor';
 import { readComposer, writeComposer, type SiteAdapter, type Composer } from './adapters';
 import { showWarning } from './ui/dialog';
@@ -7,15 +7,9 @@ import type { Assessment, SensitiveFinding } from './core/types';
 import type { Settings } from './settings';
 import type { ActivityEvent } from './activity';
 import { onLanguageChange, t } from './i18n';
+import { createAttachmentGate, type ReviewItem } from './files/gate';
 
-export const VERSION = '0.3.3';
-const TEXT_FILE =
-  /\.(txt|csv|tsv|json|jsonl|md|markdown|log|xml|ya?ml|ini|cfg|conf|env|sql|html?|css|js|ts|py|java|cs|go|rb|php|sh)$/i;
-const MAX_FILE_BYTES = 5_000_000;
-const isTextFile = (f: File) =>
-  f.size <= MAX_FILE_BYTES &&
-  (f.type.startsWith('text/') || f.type === 'application/json' || TEXT_FILE.test(f.name));
-
+export const VERSION = '0.4.1';
 type Snapshot = { composer: Composer; text: string; route: string; revision: number };
 export function installProtection(adapter: SiteAdapter, initial: Settings) {
   let settings = initial,
@@ -31,10 +25,11 @@ export function installProtection(adapter: SiteAdapter, initial: Settings) {
   let last: { composer: Composer; text: string; route: string; at: number } | undefined;
   let error: Assessment['reason'] | undefined;
   let syncBlocked: string | undefined;
-  // Attachments are allowed only when every file this page received went through the scanner.
-  let files: 'none' | 'clean' | 'unscanned' = 'none';
+  // Attachment chips are trusted only right after the gate delivered approved files.
+  let files: 'none' | 'clean' = 'none';
   let filesAt = 0;
-  const replayed = new WeakSet<Event>();
+  // A file review dialog cancels its attempt whenever it is closed without an action.
+  let onDialogClosed: (() => void) | undefined;
   let noticeCopy: (() => string) | undefined;
   // A paste notice appears before the pasted text lands, so only an emptied box clears it.
   let noticeHadText = false;
@@ -46,7 +41,7 @@ export function installProtection(adapter: SiteAdapter, initial: Settings) {
       /* Counts are best-effort; protection never waits for them. */
     });
   };
-  const showNotice = (c: Composer, copy: () => string, timeout: number) => {
+  const showNotice = (c: Composer | null, copy: () => string, timeout: number) => {
     document.querySelector('[data-boundry-notice]')?.remove();
     const notice = document.createElement('div');
     notice.setAttribute('data-boundry-notice', '');
@@ -54,13 +49,29 @@ export function installProtection(adapter: SiteAdapter, initial: Settings) {
     notice.textContent = copy();
     noticeCopy = copy;
     noticeHadText = false;
-    // Float above the composer instead of joining the site's layout, which stretched or hid it.
-    const box = c.getBoundingClientRect();
-    notice.style.cssText = `position:fixed;z-index:2147483646;left:${Math.max(8, box.left)}px;max-width:min(${Math.max(160, box.width)}px,calc(100vw - 16px));box-sizing:border-box;font:500 12px/1.4 'Boundry DM Sans',sans-serif;color:#fff;background:#0086a8;padding:6px 10px;border-radius:6px;box-shadow:0 2px 8px #0003;pointer-events:none`;
+    noticeAnchor = c;
+    notice.style.cssText = `position:fixed;z-index:2147483646;box-sizing:border-box;font:500 12px/1.4 'Boundry DM Sans',sans-serif;color:#fff;background:#0086a8;padding:6px 10px;border-radius:6px;box-shadow:0 2px 8px #0003;pointer-events:none`;
     document.documentElement.append(notice);
-    const above = box.top - notice.offsetHeight - 8;
-    notice.style.top = `${above >= 8 ? above : box.bottom + 8}px`;
+    placeNotice(notice);
     setTimeout(() => notice.remove(), timeout);
+  };
+  // Float above the whole message box (not the editor inside it, which scrolls and grows), and
+  // follow it as it resizes. Without a recognized composer, float near the bottom of the window.
+  let noticeAnchor: Composer | null = null;
+  const placeNotice = (notice: HTMLElement) => {
+    const frame = noticeAnchor?.isConnected
+      ? (adapter.frame?.(noticeAnchor) ?? noticeAnchor)
+      : null;
+    const box = frame?.getBoundingClientRect() ?? {
+      left: Math.max(8, innerWidth / 2 - 220),
+      width: 440,
+      top: innerHeight - 96,
+      bottom: innerHeight - 96,
+    };
+    notice.style.left = `${Math.max(8, box.left)}px`;
+    notice.style.maxWidth = `min(${Math.max(160, box.width)}px, calc(100vw - 16px))`;
+    const above = box.top - notice.offsetHeight - 8;
+    notice.style.top = `${above >= 8 ? above : Math.max(8, Math.min(box.bottom + 8, innerHeight - notice.offsetHeight - 8))}px`;
   };
   const snapshot = (c: Composer): Snapshot => ({
     composer: c,
@@ -77,10 +88,13 @@ export function installProtection(adapter: SiteAdapter, initial: Settings) {
     readComposer(s.composer) === s.text;
   const close = () => {
     const fn = closeDialog;
+    const cancelled = onDialogClosed;
     closeDialog = undefined;
+    onDialogClosed = undefined;
     review = undefined;
     permit = undefined;
     fn?.();
+    cancelled?.();
   };
   const clearPending = () => {
     if (pending) clearTimeout(pending.timer);
@@ -313,122 +327,78 @@ export function installProtection(adapter: SiteAdapter, initial: Settings) {
     if (review && matches(review)) return;
     warn(result, c);
   };
-  // Files are held until scanned, then re-delivered to the page only if they are clean or approved.
-  const dispatchLater = (target: EventTarget | null, make: () => Event) => () => {
-    const event = make();
-    replayed.add(event);
-    target?.dispatchEvent(event);
+  const describe = (item: ReviewItem) => {
+    const counts = new Map<string, number>();
+    for (const f of item.findings) counts.set(f.type, (counts.get(f.type) ?? 0) + 1);
+    const found = [...counts]
+      .map(([type, n]) => `${t(type as Parameters<typeof t>[0])} (${n})`)
+      .join(', ');
+    const reason = item.reason ? t(`fileReason_${item.reason}` as Parameters<typeof t>[0]) : '';
+    const parts =
+      item.status === 'unscannable' || item.status === 'error'
+        ? [t('fileNotInspected'), reason]
+        : [
+            found
+              ? `${item.findings.length} ${t(item.findings.length === 1 ? 'fileFinding' : 'fileFindings')}: ${found}`
+              : t('fileNoFindings'),
+            item.scanComplete ? '' : reason,
+            (item.status !== 'clean' || !item.scanComplete) &&
+            !item.sanitized &&
+            item.text !== undefined
+              ? t('fileReason_sanitize_failed')
+              : '',
+          ];
+    return `${item.name}: ${parts.filter(Boolean).join(' · ')}`;
   };
-  const withFiles = (list: File[]) => {
-    const transfer = new DataTransfer();
-    list.forEach((f) => transfer.items.add(f));
-    return transfer;
-  };
-  const scanFiles = (event: Event): boolean => {
-    if (replayed.has(event) || !ready || !settings.enabled || disposed) return false;
-    const target = event.target;
-    let list: File[];
-    let deliver: () => void;
-    let discard = () => {};
-    if (target instanceof HTMLInputElement && target.type === 'file') {
-      if (event.type === 'input') {
-        // Native 'input' precedes 'change'; hold it so the page cannot read unscanned files.
-        if ([...(target.files ?? [])].every(isTextFile)) event.stopImmediatePropagation();
-        return true;
-      }
-      list = [...(target.files ?? [])];
-      deliver = () => {
-        dispatchLater(target, () => new Event('input', { bubbles: true, composed: true }))();
-        dispatchLater(target, () => new Event('change', { bubbles: true }))();
-      };
-      discard = () => {
-        target.value = '';
-      };
-    } else if (event instanceof DragEvent && event.type === 'drop') {
-      list = [...(event.dataTransfer?.files ?? [])];
-      const { clientX, clientY } = event;
-      deliver = dispatchLater(
-        target,
-        () =>
-          new DragEvent('drop', {
-            bubbles: true,
-            cancelable: true,
-            composed: true,
-            clientX,
-            clientY,
-            dataTransfer: withFiles(list),
-          }),
-      );
-    } else if (event instanceof ClipboardEvent && event.type === 'paste') {
-      list = [...(event.clipboardData?.files ?? [])];
-      deliver = dispatchLater(
-        target,
-        () =>
-          new ClipboardEvent('paste', {
-            bubbles: true,
-            cancelable: true,
-            composed: true,
-            clipboardData: withFiles(list),
-          }),
-      );
-    } else return false;
-    if (!list.length) return false;
-    if (!list.every(isTextFile)) {
-      // ponytail: non-text files pass to the page but keep Send blocked until removed.
-      files = 'unscanned';
+  const gate = createAttachmentGate({
+    active: () => !disposed && (!ready || settings.enabled),
+    terms: () => settings.terms,
+    report,
+    delivered: () => {
+      files = 'clean';
       filesAt = Date.now();
-      return true;
-    }
-    event.preventDefault();
-    event.stopImmediatePropagation();
-    const accept = () => {
-      if (files === 'none') files = 'clean';
-      filesAt = Date.now();
-      deliver();
-    };
-    const dialog = (result: Assessment) => {
+    },
+    notify: (kind) => {
+      const c = adapter.composer();
+      if (kind === 'done') document.querySelector('[data-boundry-notice]')?.remove();
+      else if (kind === 'checking') showNotice(c, () => t('fileChecking'), 30_000);
+      else showNotice(c, () => t(kind === 'clean' ? 'fileClean' : 'fileBusy'), 5_000);
+    },
+    review: (items, actions) => {
       close();
-      closeDialog = showWarning(result, {
-        close: () => {
+      const findings = items.some((i) => i.findings.length);
+      const failed = items.some((i) => i.status === 'unscannable' || i.status === 'error');
+      const blocked = failed || items.some((i) => i.status === 'blocked' || !i.scanComplete);
+      const reason = findings
+        ? blocked
+          ? 'file_sensitive'
+          : 'file_review'
+        : failed
+          ? 'file_unscannable'
+          : 'file_incomplete';
+      // An action consumes the attempt; closing the dialog any other way cancels it.
+      const act = (fn?: () => void) =>
+        fn &&
+        (() => {
+          onDialogClosed = undefined;
           close();
-          discard();
+          fn();
+        });
+      closeDialog = showWarning(
+        { decision: blocked ? 'BLOCK' : 'WARN', findings: [], reason },
+        {
+          close,
+          sanitize: act(actions.sanitize),
+          proceed: act(actions.attachAnyway),
+          proceedLabel: 'attachAnyway',
         },
-        proceed:
-          result.decision === 'WARN'
-            ? () => {
-                close();
-                report('sentAnyway', result.findings);
-                accept();
-              }
-            : undefined,
-        proceedLabel: 'attachAnyway',
-      });
-    };
-    void Promise.all(list.map((f) => f.text()))
-      .then((texts) => {
-        if (disposed) return;
-        const scanned = assessFile(texts.join('\n'), settings.terms);
-        if (scanned.reason) {
-          discard();
-          dialog({ ...scanned, decision: 'BLOCK' });
-        } else if (scanned.decision === 'ALLOW') accept();
-        else if (scanned.decision === 'BLOCK') {
-          discard();
-          report('fileBlocked', scanned.findings);
-          dialog({ ...scanned, reason: 'file_sensitive' });
-        } else {
-          report('warned', scanned.findings);
-          dialog({ ...scanned, reason: 'file_review' });
-        }
-      })
-      .catch(() => {
-        discard();
-        dialog({ decision: 'BLOCK', findings: [], reason: 'scan_error' });
-      });
-    return true;
-  };
+        items.map((item) => () => describe(item)),
+      );
+      onDialogClosed = actions.cancel;
+    },
+  });
   const paste = (event: Event) => {
-    if (scanFiles(event) || !(event instanceof ClipboardEvent)) return;
+    if (gate.handle(event) || !(event instanceof ClipboardEvent)) return;
     const c = adapter.composer();
     const text = event.clipboardData?.getData('text/plain');
     if (!ready || !settings.enabled || !c || !text || !(event.target instanceof Node)) return;
@@ -509,11 +479,12 @@ export function installProtection(adapter: SiteAdapter, initial: Settings) {
   const check = () => {
     renderStatus();
     if (disposed) return;
-    const notice = document.querySelector('[data-boundry-notice]');
+    const notice = document.querySelector<HTMLElement>('[data-boundry-notice]');
     if (notice) {
       const c = adapter.composer();
       if (c && readComposer(c).trim()) noticeHadText = true;
       else if (noticeHadText) notice.remove();
+      if (notice.isConnected) placeNotice(notice); // the box grows as pasted text lands
     }
     if (review && !matches(review)) close();
     if (files !== 'none' && Date.now() - filesAt > 5000) {
@@ -533,14 +504,14 @@ export function installProtection(adapter: SiteAdapter, initial: Settings) {
     }
   };
   const input = (event: Event) => {
-    if (scanFiles(event)) return;
+    if (gate.handle(event)) return;
     syncBlocked = undefined;
     error = undefined;
     check();
   };
   const fileEvents: [string, (event: Event) => unknown][] = [
-    ['change', scanFiles],
-    ['drop', scanFiles],
+    ['change', (event) => gate.handle(event)],
+    ['drop', (event) => gate.handle(event)],
     ['paste', paste],
     ['input', input],
   ];
@@ -556,6 +527,7 @@ export function installProtection(adapter: SiteAdapter, initial: Settings) {
   const timer = setInterval(check, 250);
   return {
     update(next: Settings) {
+      gate.reset();
       close();
       clearPending();
       revision++;
@@ -565,6 +537,7 @@ export function installProtection(adapter: SiteAdapter, initial: Settings) {
     },
     dispose() {
       disposed = true;
+      gate.reset();
       close();
       clearPending();
       clearInterval(timer);

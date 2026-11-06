@@ -1,4 +1,4 @@
-# Boundry v0.3.3 — local checks before prompts reach AI chat sites
+# Boundry v0.4.1 — local checks before prompts and files reach AI chat sites
 
 Boundry is an Edge/Chrome (Manifest V3) extension. It checks what you are about to send to **ChatGPT, Claude, Gemini or Copilot** on your own device, before it leaves the browser. No server, API key or account is involved.
 
@@ -7,6 +7,12 @@ Boundry is an Edge/Chrome (Manifest V3) extension. It checks what you are about 
 | SSN, tokens & API keys, passwords, private keys, card numbers | **Block** — Cancel, Edit or Redact draft; no "send anyway"  |
 | Email addresses, phone numbers, your company terms            | **Review** — Redact draft or Send anyway (one attempt only) |
 
+New in 0.4.0 — **file protection** (details: [`docs/FILE-PROTECTION.md`](docs/FILE-PROTECTION.md)):
+
+- Every file chosen, dropped or pasted is **quarantined before the site's code sees it**, inspected locally, and only approved bytes are delivered. Previously, PDFs, Word files and images reached sites that upload on selection.
+- Real inspection of **PDF** (pdf.js) and **Word/Excel/PowerPoint** (OOXML), plus text formats. Images, scans, archives, encrypted and unknown files are rejected as uninspectable, never treated as safe.
+- **Attach sanitized copy**: a new file built from the inspected text with every sensitive value replaced, re-scanned before delivery.
+
 New in 0.3.0:
 
 - **More categories**: payment cards (Luhn-checked), password assignments, private key blocks and phone numbers join SSN, token and email.
@@ -14,7 +20,6 @@ New in 0.3.0:
 - **Activity summary** (popup): blocked / reviewed / redacted / sent-anyway / files-stopped counts for the last 7 days, with Export (JSON) and Clear. Counts and category names only — never message text.
 - **More sites**: Claude, Gemini, Copilot and Microsoft 365 Copilot (`copilot.cloud.microsoft`, `m365.cloud.microsoft`) alongside ChatGPT.
 - **Paste notice**: pasting sensitive text shows an early heads-up next to the message box; the send-time check still applies.
-- **Text file scanning**: `.txt .csv .json .md .log …` files (up to 5 MB) chosen, dropped or pasted are scanned before the site receives them. Sensitive files are not attached; files with only review-level data ask first. Other file types (images, PDFs) still keep Send blocked until removed.
 
 ## Build and load in Edge
 

@@ -47,7 +47,9 @@ export interface Assessment {
     | 'send_timeout'
     | 'unavailable'
     | 'file_sensitive'
-    | 'file_review';
+    | 'file_review'
+    | 'file_unscannable'
+    | 'file_incomplete';
 }
 export const LABELS: Record<SensitiveDataType, string> = {
   ssn: 'Social Security number',

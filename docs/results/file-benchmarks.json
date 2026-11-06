@@ -1,0 +1,64 @@
+{
+  "generatedAt": "2026-11-06T15:11:23.200Z",
+  "environment": { "node": "v24.11.1", "platform": "win32", "arch": "x64" },
+  "note": "Node.js, one process, synthetic documents; includes extraction, detection and (when needed) sanitized-copy generation. Heap growth is an approximate upper bound from process.memoryUsage().",
+  "cases": [
+    {
+      "id": "pdf-small",
+      "fileBytes": 850,
+      "status": "blocked",
+      "medianMs": 4.1,
+      "maxMs": 21.7,
+      "heapGrowthMbApprox": 3.5
+    },
+    {
+      "id": "pdf-medium",
+      "fileBytes": 136539,
+      "status": "blocked",
+      "medianMs": 377.3,
+      "maxMs": 386,
+      "heapGrowthMbApprox": 30.6
+    },
+    {
+      "id": "pdf-large",
+      "fileBytes": 829790,
+      "status": "blocked",
+      "medianMs": 2172.6,
+      "maxMs": 2294.8,
+      "heapGrowthMbApprox": 24.1
+    },
+    {
+      "id": "docx-small",
+      "fileBytes": 1429,
+      "status": "blocked",
+      "medianMs": 1.1,
+      "maxMs": 1.9,
+      "heapGrowthMbApprox": 0.4
+    },
+    {
+      "id": "docx-medium",
+      "fileBytes": 7178,
+      "status": "blocked",
+      "medianMs": 14.3,
+      "maxMs": 14.9,
+      "heapGrowthMbApprox": 10
+    },
+    {
+      "id": "docx-large",
+      "fileBytes": 58064,
+      "status": "blocked",
+      "medianMs": 147.9,
+      "maxMs": 153.9,
+      "heapGrowthMbApprox": 29
+    },
+    {
+      "id": "pdf-malformed",
+      "fileBytes": 15,
+      "status": "unscannable (malformed)",
+      "medianMs": 0.2,
+      "maxMs": 1,
+      "heapGrowthMbApprox": 0.1
+    }
+  ],
+  "multiFile": { "files": 10, "pagesEach": 5, "totalMs": 322.8 }
+}

@@ -8,8 +8,15 @@ export interface WarningActions {
   redact?(): void;
   proceed?(): void;
   proceedLabel?: 'proceed' | 'attachAnyway';
+  /** Attach verified sanitized copies of reviewed files (file dialogs only). */
+  sanitize?(): void;
 }
-export function showWarning(result: Assessment, actions: WarningActions): () => void {
+/** `lines` replaces the category list with one localized line per reviewed file. */
+export function showWarning(
+  result: Assessment,
+  actions: WarningActions,
+  lines?: (() => string)[],
+): () => void {
   const previousFocus = document.activeElement;
   const host = document.createElement('boundry-warning');
   const root = host.attachShadow({ mode: 'open' });
@@ -66,18 +73,29 @@ export function showWarning(result: Assessment, actions: WarningActions): () => 
       'div',
       () =>
         t(
-          result.decision === 'BLOCK'
-            ? 'blocked'
-            : result.decision === 'REDACT'
-              ? 'redactRequired'
-              : 'reviewBefore',
+          result.decision === 'BLOCK' && result.reason?.startsWith('file_')
+            ? 'attachmentBlocked'
+            : result.decision === 'BLOCK'
+              ? 'blocked'
+              : result.decision === 'REDACT'
+                ? 'redactRequired'
+                : 'reviewBefore',
         ),
       'status',
     ),
     language.element,
   );
-  const fileFinding = result.reason === 'file_sensitive' || result.reason === 'file_review';
-  const title = el('h2', () => t(result.reason && !fileFinding ? 'unchecked' : 'sensitive'));
+  const title = el('h2', () =>
+    t(
+      result.reason === 'file_unscannable'
+        ? 'fileTitleUnscannable'
+        : result.reason === 'file_incomplete'
+          ? 'fileTitleIncomplete'
+          : result.reason && !result.reason.startsWith('file_')
+            ? 'unchecked'
+            : 'sensitive',
+    ),
+  );
   title.id = 'boundry-title';
   const description = el('p', () => t(result.reason ?? 'sensitiveDetail'));
   description.id = 'boundry-description';
@@ -94,8 +112,10 @@ export function showWarning(result: Assessment, actions: WarningActions): () => 
       ),
     );
   }
+  for (const line of lines ?? []) list.append(el('li', line));
   if (list.childElementCount) dialog.append(list);
   if (actions.redact) dialog.append(el('p', () => t('redaction'), 'note'));
+  if (actions.sanitize) dialog.append(el('p', () => t('fileSanitizedNote'), 'note'));
   const buttons = document.createElement('div');
   buttons.className = 'actions';
   const addButton = (key: Parameters<typeof t>[0], action: () => void, primary = false) => {
@@ -107,6 +127,7 @@ export function showWarning(result: Assessment, actions: WarningActions): () => 
   addButton('cancel', actions.close);
   if (actions.edit) addButton('edit', actions.edit);
   if (actions.redact) addButton('redact', actions.redact, true);
+  if (actions.sanitize) addButton('attachSanitized', actions.sanitize, true);
   if (actions.proceed) addButton(actions.proceedLabel ?? 'proceed', actions.proceed);
   dialog.append(buttons);
   const render = () => {

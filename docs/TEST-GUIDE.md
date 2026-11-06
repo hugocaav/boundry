@@ -1,11 +1,9 @@
-# Manual test guide — Boundry 0.3.3 in Edge
-
-About 15 minutes. Use **only the fictional values below**. Sample files are in `docs/test-files/`.
+# Manual test guide — Boundry 0.4.1 in Edge
 
 ## 0. Install the new build
 
 1. In the project folder run `npm run build`.
-2. Open `edge://extensions`, find **Boundry**, click **Reload** (or _Load unpacked_ → `.output/chrome-mv3` if it is not installed). The version must read **0.3.3**.
+2. Open `edge://extensions`, find **Boundry**, click **Reload** (or _Load unpacked_ → `.output/chrome-mv3` if it is not installed). The version must read **0.4.1**.
 3. Reload every ChatGPT / Claude / Gemini / Copilot tab. Bottom-right badge: **Boundry active**. If it says _unavailable_, reload the tab; if it persists, that site's layout is not recognized — note it.
 
 ## 1. New categories (ChatGPT, new chat)
@@ -31,17 +29,19 @@ About 15 minutes. Use **only the fictional values below**. Sample files are in `
 2. Paste it into the message box → a teal notice: _Pasted text contains: Payment cards, Email addresses…_ (disappears after ~12 s).
 3. Press Enter → still BLOCKED. Clear the box.
 
-## 4. Text files (ChatGPT; repeat on Gemini/Claude if signed in)
+## 4. Files (ChatGPT; repeat on Gemini/Claude if signed in)
 
-Use the **+ / attach** button (or drag the file onto the chat):
+Run `npm run demo:files` once to create the sample documents in `docs/test-files/`. Use the **+ / attach** button or drag the file onto the chat:
 
-| File                 | Expected                                                                                                                                    |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `customers-ssn.csv`  | Dialog "This file contains sensitive information, so it was not attached." · _Social Security number_ · file does **not** appear in the box |
-| `notes-token.txt`    | Same, with _Tokens & API keys_                                                                                                              |
-| `contacts-email.txt` | "…review before attaching it." → **Attach anyway** attaches it; **Cancel** doesn't                                                          |
-| `visits-clean.csv`   | Attaches with no dialog; type `Summarize this file` and send → works                                                                        |
-| any image/PDF        | Attaches, but Send shows "Remove the attachment: only text files … can be checked."                                                         |
+| File                                     | Expected                                                                                                                                           |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `customer-report.pdf`                    | _ATTACHMENT BLOCKED · 3 sensitive findings_ · original **not** attached · **Attach sanitized copy** attaches `customer-report.boundry-redacted.md` |
+| `internal-report.docx`                   | Same, 3 findings (values split across formatting runs)                                                                                             |
+| `contacts-email.txt`                     | Review dialog · **Attach anyway** attaches the original; **Cancel** attaches nothing                                                               |
+| `meeting-notes.pdf`, `visits-clean.csv`  | Attach normally with "File scanned. No sensitive information detected."                                                                            |
+| `scanned-contract.pdf`, `screenshot.png` | _File could not be safely inspected_ · nothing is attached                                                                                         |
+
+The controlled proof (what actually reached an upload endpoint) is the demo page: `npm run demo`, section "Files that reached the receiver".
 
 ## 5. Activity summary
 

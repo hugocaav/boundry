@@ -98,3 +98,46 @@ document.querySelector('#mode')!.addEventListener('click', () => {
     : 'Textarea mode';
 });
 void refreshLog();
+
+// Attachments: upload immediately on selection or drop, before any Send (the riskiest pattern).
+const uploadList = document.querySelector('#uploads')!;
+type Received = {
+  sequence: number;
+  name: string;
+  bytes: number;
+  sha256: string;
+  secrets: string[];
+};
+async function refreshUploads() {
+  const rows: Received[] = await (await fetch('/api/uploads')).json();
+  uploadList.replaceChildren();
+  for (const row of rows) {
+    const li = document.createElement('li');
+    li.textContent = `#${row.sequence} · ${row.name} · ${row.bytes} bytes · sha256 ${row.sha256.slice(0, 12)}… · ${
+      row.secrets.length ? `CONTAINS DEMO SECRETS: ${row.secrets.join(', ')}` : 'no demo secrets'
+    }`;
+    if (row.secrets.length) li.className = 'leak';
+    uploadList.append(li);
+  }
+  document.querySelector<HTMLElement>('#no-uploads')!.hidden = rows.length > 0;
+}
+const uploadFiles = async (files: FileList | File[]) => {
+  for (const file of files)
+    await fetch(`/api/uploads?name=${encodeURIComponent(file.name)}`, {
+      method: 'POST',
+      body: file,
+    });
+  await refreshUploads();
+};
+const picker = document.querySelector<HTMLInputElement>('#attachments')!;
+picker.addEventListener('change', () => void uploadFiles(picker.files ?? []));
+const zone = document.querySelector<HTMLElement>('#attach-zone')!;
+zone.addEventListener('dragover', (event) => event.preventDefault());
+zone.addEventListener('drop', (event) => {
+  event.preventDefault();
+  void uploadFiles(event.dataTransfer?.files ?? []);
+});
+document.querySelector('#clear-uploads')!.addEventListener('click', () => {
+  void fetch('/api/uploads', { method: 'DELETE' }).then(refreshUploads);
+});
+void refreshUploads();

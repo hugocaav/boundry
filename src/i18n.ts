@@ -40,6 +40,7 @@ const en = {
   saveError: 'Could not save. Try again.',
   loadError: 'Could not read settings. Reload before editing.',
   blocked: 'SUBMISSION BLOCKED',
+  attachmentBlocked: 'ATTACHMENT BLOCKED',
   redactRequired: 'REDACTION REQUIRED',
   reviewBefore: 'REVIEW BEFORE SHARING',
   sensitive: 'Sensitive information detected',
@@ -51,7 +52,7 @@ const en = {
     'The editor did not confirm this change. Review the draft and try again; nothing was sent by Boundry.',
   send_timeout:
     'The AI site did not confirm the send within 15 seconds. Check the conversation before retrying.',
-  file_sensitive: 'This file contains sensitive information, so it was not attached.',
+  file_sensitive: 'The original file was not attached.',
   file_review: 'This file contains information to review before attaching it.',
   unavailable: 'No supported send control is available. Review the page before trying again.',
   scan_error: 'Boundry could not complete a local check. Reload before trying again.',
@@ -78,6 +79,40 @@ const en = {
   exportActivity: 'Export',
   clearActivity: 'Clear',
   activityNote: 'Counts only. No message text is stored.',
+  file_unscannable: 'The original file was not attached because it could not be inspected.',
+  file_incomplete:
+    'Part of this file (images or embedded content) could not be inspected, so the original was not attached.',
+  fileTitleUnscannable: 'File could not be safely inspected',
+  fileTitleIncomplete: 'File could not be fully inspected',
+  attachSanitized: 'Attach sanitized copy',
+  fileSanitizedNote:
+    'The sanitized copy is a new file built from the inspected text: sensitive values are replaced, and layout, images and embedded objects are removed. Files that could not be inspected are never attached.',
+  fileChecking: 'Checking file locally…',
+  fileClean: 'File scanned. No sensitive information detected.',
+  fileBusy: 'Finish the current file review first.',
+  fileFinding: 'sensitive finding',
+  fileFindings: 'sensitive findings',
+  fileNoFindings: 'no sensitive information found',
+  fileNotInspected: 'could not be inspected',
+  fileReason_unsupported_type: 'this file type cannot be inspected',
+  fileReason_image: 'images cannot be inspected (no text recognition)',
+  fileReason_encrypted: 'encrypted or password-protected',
+  fileReason_legacy_office: 'old Office format (.doc/.xls/.ppt): save it as .docx/.xlsx/.pptx',
+  fileReason_rtf: 'RTF is not supported: save it as .docx or .txt',
+  fileReason_archive: 'archives cannot be inspected',
+  fileReason_too_large: 'exceeds the inspection limits',
+  fileReason_too_many: 'too many files at once (10 maximum)',
+  fileReason_no_text: 'no readable text (scanned document?)',
+  fileReason_malformed: 'damaged or invalid file',
+  fileReason_timeout: 'inspection took too long',
+  fileReason_error: 'inspection failed',
+  fileReason_images: 'contains images that cannot be inspected; only a text copy can be attached',
+  fileReason_embedded:
+    'contains embedded files or objects that cannot be inspected; only a text copy can be attached',
+  fileReason_macros: 'contains macros; only a text copy can be attached',
+  fileReason_unreadable:
+    'contains text that could not be decoded; only a text copy can be attached',
+  fileReason_sanitize_failed: 'a verified sanitized copy could not be created',
 };
 const es: typeof en = {
   protection: 'Protección',
@@ -121,6 +156,7 @@ const es: typeof en = {
   saveError: 'No se pudo guardar. Inténtalo de nuevo.',
   loadError: 'No se pudieron leer los ajustes. Recarga antes de editarlos.',
   blocked: 'ENVÍO BLOQUEADO',
+  attachmentBlocked: 'ADJUNTO BLOQUEADO',
   redactRequired: 'OCULTA LOS DATOS',
   reviewBefore: 'REVISA ANTES DE COMPARTIR',
   sensitive: 'Se detectó información sensible',
@@ -133,7 +169,7 @@ const es: typeof en = {
     'El editor no confirmó el cambio. Revisa el borrador e inténtalo de nuevo; Boundry no envió nada.',
   send_timeout:
     'El sitio de IA no confirmó el envío en 15 segundos. Revisa la conversación antes de volver a intentarlo.',
-  file_sensitive: 'Este archivo contiene información sensible, así que no se adjuntó.',
+  file_sensitive: 'El archivo original no se adjuntó.',
   file_review: 'Este archivo contiene información que debes revisar antes de adjuntarlo.',
   unavailable:
     'No hay un control de envío compatible. Revisa la página antes de volver a intentarlo.',
@@ -161,6 +197,42 @@ const es: typeof en = {
   exportActivity: 'Exportar',
   clearActivity: 'Borrar',
   activityNote: 'Solo conteos. No se guarda el texto de los mensajes.',
+  file_unscannable: 'El archivo original no se adjuntó porque no se pudo revisar.',
+  file_incomplete:
+    'Una parte del archivo (imágenes o contenido incrustado) no se pudo revisar, así que el original no se adjuntó.',
+  fileTitleUnscannable: 'No se pudo revisar el archivo con seguridad',
+  fileTitleIncomplete: 'No se pudo revisar todo el archivo',
+  attachSanitized: 'Adjuntar copia sin datos sensibles',
+  fileSanitizedNote:
+    'La copia es un archivo nuevo creado a partir del texto revisado: los datos sensibles se reemplazan y se quitan el diseño, las imágenes y los objetos incrustados. Los archivos que no se pudieron revisar nunca se adjuntan.',
+  fileChecking: 'Revisando el archivo en este dispositivo…',
+  fileClean: 'Archivo revisado. No se detectó información sensible.',
+  fileBusy: 'Termina primero la revisión del archivo actual.',
+  fileFinding: 'dato sensible',
+  fileFindings: 'datos sensibles',
+  fileNoFindings: 'no se encontró información sensible',
+  fileNotInspected: 'no se pudo revisar',
+  fileReason_unsupported_type: 'este tipo de archivo no se puede revisar',
+  fileReason_image: 'las imágenes no se pueden revisar (sin reconocimiento de texto)',
+  fileReason_encrypted: 'cifrado o protegido con contraseña',
+  fileReason_legacy_office:
+    'formato antiguo de Office (.doc/.xls/.ppt): guárdalo como .docx/.xlsx/.pptx',
+  fileReason_rtf: 'RTF no es compatible: guárdalo como .docx o .txt',
+  fileReason_archive: 'los archivos comprimidos no se pueden revisar',
+  fileReason_too_large: 'supera los límites de revisión',
+  fileReason_too_many: 'demasiados archivos a la vez (máximo 10)',
+  fileReason_no_text: 'no tiene texto legible (¿documento escaneado?)',
+  fileReason_malformed: 'archivo dañado o no válido',
+  fileReason_timeout: 'la revisión tardó demasiado',
+  fileReason_error: 'la revisión falló',
+  fileReason_images:
+    'contiene imágenes que no se pueden revisar; solo se puede adjuntar una copia en texto',
+  fileReason_embedded:
+    'contiene archivos u objetos incrustados que no se pueden revisar; solo se puede adjuntar una copia en texto',
+  fileReason_macros: 'contiene macros; solo se puede adjuntar una copia en texto',
+  fileReason_unreadable:
+    'contiene texto que no se pudo decodificar; solo se puede adjuntar una copia en texto',
+  fileReason_sanitize_failed: 'no se pudo crear una copia verificada sin datos sensibles',
 };
 let language: Language = 'en';
 const listeners = new Set<() => void>();
