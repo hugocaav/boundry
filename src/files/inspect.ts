@@ -81,13 +81,15 @@ export async function inspectFile(
   const format = ex.format ?? base.format;
   if (ex.text === undefined)
     return { ...base, file, format, status: 'unscannable', reason: ex.reason ?? 'error' };
-  if (ex.text.length > LIMITS.maxExtractedChars)
+  if (ex.text.length + (ex.extra?.length ?? 0) > LIMITS.maxExtractedChars)
     return { ...base, file, format, status: 'unscannable', reason: 'too_large' };
   const scan = assessFile(ex.text, terms);
-  const variant = assessFile(rejoined(ex.text), terms);
-  if (scan.reason || variant.reason)
+  const others = [assessFile(rejoined(ex.text), terms)];
+  if (ex.extra) others.push(assessFile(ex.extra, terms), assessFile(rejoined(ex.extra), terms));
+  if (scan.reason || others.some((r) => r.reason))
     return { ...base, file, format, status: 'error', reason: 'error' };
-  const strongest = rank[variant.decision] > rank[scan.decision] ? variant : scan;
+  // The strongest decision wins; findings shown are from the scan that produced it.
+  const strongest = others.reduce((a, b) => (rank[b.decision] > rank[a.decision] ? b : a), scan);
   return {
     name: original.name,
     file,

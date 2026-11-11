@@ -112,6 +112,8 @@ const en = {
   fileReason_macros: 'contains macros; only a text copy can be attached',
   fileReason_unreadable:
     'contains text that could not be decoded; only a text copy can be attached',
+  fileReason_revisions:
+    'keeps earlier edited versions that cannot be inspected; only a text copy can be attached',
   fileReason_sanitize_failed: 'a verified sanitized copy could not be created',
 };
 const es: typeof en = {
@@ -232,6 +234,8 @@ const es: typeof en = {
   fileReason_macros: 'contiene macros; solo se puede adjuntar una copia en texto',
   fileReason_unreadable:
     'contiene texto que no se pudo decodificar; solo se puede adjuntar una copia en texto',
+  fileReason_revisions:
+    'guarda versiones anteriores editadas que no se pueden revisar; solo se puede adjuntar una copia en texto',
   fileReason_sanitize_failed: 'no se pudo crear una copia verificada sin datos sensibles',
 };
 let language: Language = 'en';

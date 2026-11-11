@@ -1,4 +1,4 @@
-# Boundry v0.4.1 — local checks before prompts and files reach AI chat sites
+# Boundry v0.4.2 — local checks before prompts and files reach AI chat sites
 
 Boundry is an Edge/Chrome (Manifest V3) extension. It checks what you are about to send to **ChatGPT, Claude, Gemini or Copilot** on your own device, before it leaves the browser. No server, API key or account is involved.
 

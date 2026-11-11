@@ -10,6 +10,11 @@ export interface PdfOptions {
   attachment?: string; // embedded file contents
   encrypt?: boolean; // standard security handler with an unknown user password
   title?: string;
+  info?: Record<string, string>; // extra Info dictionary keys (custom properties)
+  outline?: string[]; // bookmark titles
+  xmp?: string; // raw XMP packet in the catalog /Metadata stream
+  javascript?: string; // document-level OpenAction script
+  revisions?: boolean; // append an incremental-update marker (earlier revision kept in the file)
 }
 
 /** A minimal, valid PDF 1.4 (Helvetica text, correct xref) built by hand. */
@@ -51,8 +56,35 @@ export function makePdf(o: PdfOptions): Uint8Array {
     );
     names = ` /Names << /EmbeddedFiles << /Names [(notes.txt) ${spec} 0 R] >> >>`;
   }
-  objects[catalog - 1] = `<< /Type /Catalog /Pages ${pages} 0 R${names} >>`;
-  const info = o.title ? add(`<< /Title ${pdfString(o.title)} >>`) : 0;
+  let extras = '';
+  if (o.outline?.length) {
+    const root = add('');
+    const items = o.outline.map((t) =>
+      add(`<< /Title ${pdfString(t)} /Parent ${root} 0 R /Dest [${kids[0]} 0 R /Fit] >>`),
+    );
+    items.forEach((id, i) => {
+      const links = `${i ? ` /Prev ${items[i - 1]} 0 R` : ''}${i < items.length - 1 ? ` /Next ${items[i + 1]} 0 R` : ''}`;
+      objects[id - 1] = objects[id - 1]!.replace(' >>', `${links} >>`);
+    });
+    objects[root - 1] =
+      `<< /Type /Outlines /First ${items[0]} 0 R /Last ${items.at(-1)} 0 R /Count ${items.length} >>`;
+    extras += ` /Outlines ${root} 0 R`;
+  }
+  if (o.xmp)
+    extras += ` /Metadata ${add(`<< /Type /Metadata /Subtype /XML /Length ${o.xmp.length} >>
+stream
+${o.xmp}
+endstream`)} 0 R`;
+  if (o.javascript) extras += ` /OpenAction << /S /JavaScript /JS ${pdfString(o.javascript)} >>`;
+  objects[catalog - 1] = `<< /Type /Catalog /Pages ${pages} 0 R${names}${extras} >>`;
+  const infoEntries = { ...(o.title ? { Title: o.title } : {}), ...o.info };
+  const info = Object.keys(infoEntries).length
+    ? add(
+        `<< ${Object.entries(infoEntries)
+          .map(([k, v]) => `/${k} ${pdfString(v)}`)
+          .join(' ')} >>`,
+      )
+    : 0;
   const encrypt = o.encrypt
     ? add(
         `<< /Filter /Standard /V 1 /R 2 /O <${'ab'.repeat(32)}> /U <${'cd'.repeat(32)}> /P -44 >>`,
@@ -69,6 +101,7 @@ export function makePdf(o: PdfOptions): Uint8Array {
   out += `trailer\n<< /Size ${objects.length + 1} /Root ${catalog} 0 R${info ? ` /Info ${info} 0 R` : ''}${
     encrypt ? ` /Encrypt ${encrypt} 0 R /ID [<${'01'.repeat(16)}> <${'01'.repeat(16)}>]` : ''
   } >>\nstartxref\n${xref}\n%%EOF\n`;
+  if (o.revisions) out += '% earlier revision follows an update\n%%EOF\n';
   return Uint8Array.from(out, (c) => c.charCodeAt(0) & 0xff);
 }
 

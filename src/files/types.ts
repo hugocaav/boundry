@@ -17,12 +17,18 @@ export type FileReason =
   | 'images'
   | 'embedded'
   | 'macros'
-  | 'unreadable'; // text that could not be decoded (e.g. PDF fonts without Unicode maps)
+  | 'unreadable' // text that could not be decoded (e.g. PDF fonts without Unicode maps)
+  | 'revisions'; // PDF incremental updates: earlier versions of the text remain in the file
 
 /** Output of a format extractor. No text means the file could not be inspected at all. */
 export interface Extraction {
   format?: string;
   text?: string;
+  /**
+   * Content scanned but not part of the readable rendition (attributes, XMP, hidden parts). Its
+   * findings count toward the decision; it is never copied into a sanitized file.
+   */
+  extra?: string;
   /** True only when every byte of the original that the site could read was inspected. */
   complete?: boolean;
   reason?: FileReason;

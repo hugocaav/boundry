@@ -33,6 +33,32 @@ const decodeXml = (s: string) =>
     return Number.isFinite(code) && code <= 0x10ffff ? String.fromCodePoint(code) : m;
   });
 
+const attributes = (source: string): Record<string, string> =>
+  Object.fromEntries(
+    [...source.matchAll(/([\w:.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)].map((a) => [
+      a[1]!,
+      decodeXml(a[2] ?? a[3] ?? ''),
+    ]),
+  );
+
+/** Every piece of character data, CDATA, comment and attribute value, one per line (for scanning). */
+export function xmlEverything(xml: string): string {
+  const out: string[] = [];
+  for (const m of xml.matchAll(
+    /<!\[CDATA\[([\s\S]*?)\]\]>|<!--([\s\S]*?)-->|<[?!][^>]*>|<\/?[\w:.-]+([^>]*)>|([^<]+)/g,
+  )) {
+    const [, cdata, comment, attrs, chars] = m;
+    const pieces =
+      cdata !== undefined || comment !== undefined
+        ? [(cdata ?? comment)!]
+        : chars !== undefined
+          ? [decodeXml(chars)]
+          : Object.values(attributes(attrs ?? ''));
+    for (const p of pieces) if (p.trim()) out.push(p.trim());
+  }
+  return out.join('\n');
+}
+
 /** Text of one XML part with paragraph, row and cell boundaries kept. Runs are concatenated. */
 export function xmlText(xml: string, everyTextNode = false): string {
   let out = '';
@@ -142,11 +168,13 @@ export function extractOoxml(bytes: Uint8Array): Extraction {
     ).trim();
     if (text) sections.push(`## ${name}\n\n${text}`);
   }
-  // External hyperlink targets live in relationship parts, not in the text.
+  // External hyperlink targets live in relationship parts (attribute order and quotes vary).
   const links = names
     .filter((n) => n.endsWith('.rels'))
-    .flatMap((n) => [...read(n).matchAll(/Target="([^"]+)"[^>]*TargetMode="External"/g)])
-    .map((m) => decodeXml(m[1]!));
+    .flatMap((n) => [...read(n).matchAll(/<Relationship\b([^>]*)>/g)])
+    .map((m) => attributes(m[1]!))
+    .filter((a) => a.TargetMode === 'External' && a.Target)
+    .map((a) => a.Target!);
   if (links.length) sections.push(`## Links\n\n${links.join('\n')}`);
   if (kind === 'xlsx' && shared.length) sections.push(`## Shared strings\n\n${shared.join('\n')}`);
   const text = sections.join('\n\n');
@@ -154,6 +182,12 @@ export function extractOoxml(bytes: Uint8Array): Extraction {
   return {
     format: kind,
     text,
+    // Fail closed on what the readable rendition leaves out: every character, CDATA, comment and
+    // attribute value of every inspected part (alt text, field instructions, hidden properties…).
+    extra: names
+      .filter((n) => /\.(xml|rels)$/i.test(n))
+      .map((n) => xmlEverything(read(n)))
+      .join('\n'),
     complete: uninspectable.length === 0,
     reason: uninspectable.length ? (macro ? 'macros' : 'embedded') : undefined,
   };

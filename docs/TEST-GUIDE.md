@@ -1,12 +1,12 @@
-# Manual test guide — Boundry 0.4.1 in Edge
+# Manual test guide — Boundry 0.4.2 in Edge
 
 ## 0. Install the new build
 
 1. In the project folder run `npm run build`.
-2. Open `edge://extensions`, find **Boundry**, click **Reload** (or _Load unpacked_ → `.output/chrome-mv3` if it is not installed). The version must read **0.4.1**.
+2. Open `edge://extensions`, find **Boundry**, click **Reload** (or _Load unpacked_ → `.output/chrome-mv3` if it is not installed). The version must read **0.4.2**.
 3. Reload every ChatGPT / Claude / Gemini / Copilot tab. Bottom-right badge: **Boundry active**. If it says _unavailable_, reload the tab; if it persists, that site's layout is not recognized — note it.
 
-## 1. New categories (ChatGPT, new chat)
+## 1. New categories
 
 | #   | Type and press Enter                            | Expected                                                                                                  |
 | --- | ----------------------------------------------- | --------------------------------------------------------------------------------------------------------- |

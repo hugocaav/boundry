@@ -11,3 +11,6 @@ work/
 *.key
 *.log
 *.tsbuildinfo
+
+# Personal editor settings
+.obsidian/

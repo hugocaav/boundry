@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-06T17:45:41.745Z",
+  "generatedAt": "2026-11-06T17:56:32.687Z",
   "node": "v24.11.1",
   "platform": "win32",
   "architecture": "x64",
@@ -29,25 +29,25 @@
   "latency": {
     "description": "Node.js local detector only; three-category demo profile, 20 warm-ups and 100 measurements per safe-text length. Excludes browser UI and storage.",
     "safeText": [
-      { "characters": 100, "samples": 100, "medianMs": 0.013, "p95Ms": 0.025 },
-      { "characters": 1000, "samples": 100, "medianMs": 0.05, "p95Ms": 0.056 },
+      { "characters": 100, "samples": 100, "medianMs": 0.013, "p95Ms": 0.028 },
+      { "characters": 1000, "samples": 100, "medianMs": 0.05, "p95Ms": 0.055 },
       {
         "characters": 10000,
         "samples": 100,
-        "medianMs": 0.426,
-        "p95Ms": 0.484
+        "medianMs": 0.427,
+        "p95Ms": 0.512
       },
       {
         "characters": 100000,
         "samples": 100,
-        "medianMs": 4.314,
-        "p95Ms": 4.727
+        "medianMs": 4.221,
+        "p95Ms": 4.995
       }
     ],
     "denseSynthetic": {
       "characters": 90000,
       "findings": 5000,
-      "elapsedMs": 16.902,
+      "elapsedMs": 19.749,
       "samples": 1
     }
   },

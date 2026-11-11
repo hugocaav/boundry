@@ -3,7 +3,7 @@ import { strToU8, zipSync } from 'fflate';
 import { identify } from '../../src/files/identify';
 import { inspectFile, sanitizedCopy } from '../../src/files/inspect';
 import { extractOoxml } from '../../src/files/ooxml';
-import { isGarbled } from '../../src/files/pdf';
+import { hasRevisions, isGarbled } from '../../src/files/pdf';
 import {
   DEMO_LINES,
   DEMO_SECRETS,
@@ -347,5 +347,83 @@ describe('PDF text that cannot be decoded', () => {
     expect(isGarbled('Total ' + String.fromCharCode(0xfffd) + ' due')).toBe(true);
     expect(isGarbled('Total ' + String.fromCharCode(0xe0f1) + ' due')).toBe(true);
     expect(isGarbled('Total €• due — ñandú 中文 😀')).toBe(false);
+  });
+});
+
+// Regression tests for an automated security review: content outside the readable rendition must
+// still be scanned, and anything not extracted must make the original undeliverable.
+describe('hidden content (security review)', () => {
+  const XMP = `<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about="" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:description>SSN 123-45-6789</dc:description></rdf:Description></rdf:RDF></x:xmpmeta>`;
+  it.each([
+    ['custom Info key', { info: { Reviewer: 'SSN 123-45-6789' } }],
+    ['XMP metadata', { xmp: XMP }],
+    ['outline (bookmarks)', { outline: ['Intro', 'Card 4111 1111 1111 1111'] }],
+  ])('PDF %s is scanned', async (_name, extra) => {
+    const r = await inspectFile(file(makePdf({ pages: [['Public page']], ...extra }), 'h.pdf'), []);
+    expect(r.status).toBe('blocked');
+  });
+  it('PDF JavaScript makes the original undeliverable', async () => {
+    const r = await inspectFile(
+      file(makePdf({ pages: [['Public page']], javascript: "app.alert('hi')" }), 'js.pdf'),
+      [],
+    );
+    expect(r).toMatchObject({ scanComplete: false, reason: 'embedded' });
+  });
+  it('PDF earlier revisions make the original undeliverable', async () => {
+    const r = await inspectFile(
+      file(makePdf({ pages: [['Public page']], revisions: true }), 'rev.pdf'),
+      [],
+    );
+    expect(r).toMatchObject({ status: 'clean', scanComplete: false, reason: 'revisions' });
+    expect(hasRevisions(makePdf({ pages: [['x']] }))).toBe(false);
+  });
+  it.each([
+    [
+      'image alt text (attribute)',
+      para('Logo') +
+        '<w:drawing><wp:docPr id="1" name="Logo" descr="SSN 123-45-6789"/></w:drawing>',
+    ],
+    [
+      'field instruction (attribute)',
+      '<w:p><w:fldSimple w:instr="HYPERLINK mailto:ana@example.com"><w:r><w:t>contact</w:t></w:r></w:fldSimple></w:p>',
+    ],
+    [
+      'element outside the text list',
+      '<w:p><w:customData>password: Hunter2Hunter2</w:customData></w:p>',
+    ],
+    ['CDATA section', '<w:p><w:r><w:t><![CDATA[SSN 123-45-6789]]></w:t></w:r></w:p>'],
+    ['XML comment', para('Hello') + '<!-- api_key = BOUNDRY_TEST_TOKEN_0123456789ABCDEF -->'],
+  ])('DOCX %s is scanned and never delivered as clean', async (_name, body) => {
+    const r = await inspectFile(file(makeDocx({ body }), 'h.docx'), []);
+    expect(r.status).not.toBe('clean');
+    const copy = sanitizedCopy(r, []);
+    if (copy)
+      for (const v of ['123-45-6789', 'ana@example.com', 'Hunter2Hunter2', 'BOUNDRY_TEST_TOKEN'])
+        expect(await copy.text()).not.toContain(v);
+  });
+  it('relationships are parsed regardless of attribute order and quote style', async () => {
+    const rels = `<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship TargetMode='External' Target='https://x.example/?api_key=BOUNDRY_TEST_TOKEN_0123456789ABCDEF' Id="rId9" Type="hyperlink"/></Relationships>`;
+    const r = await inspectFile(
+      file(
+        makeDocx({
+          body: para('see link'),
+          extra: { 'word/_rels/document.xml.rels': strToU8(rels) },
+        }),
+        'r.docx',
+      ),
+      [],
+    );
+    expect(r.status).toBe('blocked');
+    expect(r.text).toContain('## Links');
+  });
+  it('ordinary documents stay clean despite attribute scanning', async () => {
+    const r = await inspectFile(
+      file(
+        makeDocx({ body: para('Project plan') + para('Milestone 1: prototype.'), title: 'Plan' }),
+        'p.docx',
+      ),
+      [],
+    );
+    expect(r).toMatchObject({ status: 'clean', scanComplete: true });
   });
 });

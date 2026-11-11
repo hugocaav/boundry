@@ -9,7 +9,7 @@ import type { ActivityEvent } from './activity';
 import { onLanguageChange, t } from './i18n';
 import { createAttachmentGate, type ReviewItem } from './files/gate';
 
-export const VERSION = '0.4.1';
+export const VERSION = '0.4.2';
 type Snapshot = { composer: Composer; text: string; route: string; revision: number };
 export function installProtection(adapter: SiteAdapter, initial: Settings) {
   let settings = initial,
