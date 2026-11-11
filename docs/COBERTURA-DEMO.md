@@ -1,5 +1,7 @@
 # Qué cubre Boundry y cómo se comprueba
 
+> **Historical / documento histórico.** Describe Boundry 0.2.x y se conserva como se escribió. El comportamiento actual está en `ARCHITECTURE.md` y `FILE-PROTECTION.md`.
+
 El objetivo es detectar categorías de datos dentro del cuadro normal de ChatGPT, sin depender de que el usuario escriba una frase exacta. Ningún resultado de pruebas demuestra que todos los secretos posibles puedan reconocerse.
 
 | Categoría | Cobertura actual                                                                                                                                                            | Límite relevante                                                                                                                                                                                                                                                                    |

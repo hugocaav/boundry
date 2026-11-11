@@ -16,6 +16,9 @@ export interface SiteAdapter {
 
   attachments(composer: Composer): boolean;
 
+  /** Number of attachment indicators in the composer (several may belong to one file). */
+  attachmentCount?(composer: Composer): number;
+
   sending(composer: Composer): boolean;
 
   unsupported(): boolean;
@@ -194,6 +197,9 @@ function siteAdapter(site: Site): SiteAdapter {
 
     attachments: (c) => Boolean(site.attachmentRoot(c, scope(c))?.querySelector(site.attachments)),
 
+    attachmentCount: (c) =>
+      site.attachmentRoot(c, scope(c))?.querySelectorAll(site.attachments).length ?? 0,
+
     sending: (c) => Boolean(scope(c)?.querySelector(site.stop)),
 
     unsupported: () => Boolean(site.unsupported && document.querySelector(site.unsupported)),
@@ -218,6 +224,9 @@ export function resolveAdapter(location: Pick<Location, 'hostname' | 'port'>): S
       isSubmit: (target, c) => target === c.closest('form'),
 
       attachments: (c) => Boolean(c.closest('form')?.querySelector('[data-boundry-attachment]')),
+
+      attachmentCount: (c) =>
+        c.closest('form')?.querySelectorAll('[data-boundry-attachment]').length ?? 0,
 
       sending: (c) => c.getAttribute('data-boundry-submission-state') === 'accepted',
 

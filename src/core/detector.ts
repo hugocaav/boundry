@@ -24,6 +24,26 @@ export function luhn(value: string): boolean {
   return sum % 10 === 0;
 }
 
+/**
+ * Whole-term, case-insensitive pattern for a literal company term, matched on the original text so
+ * offsets stay exact. Unicode simple case folding ("É" = "é"); composed and decomposed accents both
+ * match; any whitespace run in the term matches any whitespace run in the text; a term never
+ * matches inside a longer word (letters, digits, combining marks and "_" on either side).
+ * Not folded: multi-character cases such as "ß" = "SS".
+ */
+export function termPattern(term: string): RegExp {
+  const escape = (v: string) =>
+    v
+      .trim()
+      .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      .replace(/\s+/g, '\\s+');
+  const forms = [...new Set([term.normalize('NFC'), term.normalize('NFD')])].map(escape);
+  return new RegExp(
+    `(?<![\\p{L}\\p{N}\\p{M}_])(?:${forms.join('|')})(?![\\p{L}\\p{N}\\p{M}_])`,
+    'giu',
+  );
+}
+
 /** All ranges use UTF-16 offsets, matching JS string slicing and DOM text values. */
 export function detect(
   text: string,
@@ -137,20 +157,23 @@ export function detect(
       'private-key-block',
     );
   }
-  // Index-preserving ASCII folding: Unicode lowercasing can change string length.
-  const folded = text.replace(/[A-Z]/g, (c) => c.toLowerCase());
   for (const rule of organizationRules) {
+    if (rule.kind === 'literal') {
+      for (const m of text.matchAll(termPattern(rule.value)))
+        add(rule.type, m.index, m.index + m[0].length, `org-${rule.id}`, 'medium');
+      continue;
+    }
+    // Identifier prefixes are validated ASCII (letters, digits, _ and -) followed by digits.
+    const folded = text.replace(/[A-Z]/g, (c) => c.toLowerCase());
     const term = rule.value.replace(/[A-Z]/g, (c) => c.toLowerCase());
     let offset = 0;
     while (offset < text.length) {
       const start = folded.indexOf(term, offset);
       if (start < 0) break;
       let end = start + term.length;
-      if (rule.kind === 'identifier') {
-        while (end < text.length && /[0-9]/.test(text[end]!)) end++;
-      }
+      while (end < text.length && /[0-9]/.test(text[end]!)) end++;
       if (
-        (rule.kind === 'literal' || end > start + term.length) &&
+        end > start + term.length &&
         (start === 0 || !/[\w]/.test(text[start - 1]!)) &&
         (end === text.length || !/[\w]/.test(text[end]!))
       )

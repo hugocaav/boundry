@@ -1,4 +1,4 @@
-# File protection (Boundry 0.4.0)
+# File protection (Boundry 0.4.4)
 
 ## 1. The problem that was fixed
 
@@ -27,7 +27,9 @@ How it is enforced (`src/files/gate.ts`):
 - A page script that registered capture listeners before `document_start` (not possible for normal page scripts) or that reads files through other privileged channels.
 - After the extension is updated or reloaded, already-open tabs lose protection until they are reloaded (the badge disappears).
 - When protection is switched off, files pass through unchanged (by design).
-- Attachment chips that appear without passing through the gate (e.g. a cloud picker) keep Send blocked ("Remove the attachment"), as in earlier versions.
+- Attachments that appear without passing through the gate (e.g. a cloud picker) have already reached the site. Boundry then blocks the recognized Send path and explains why (section "Attachment approval"), but it cannot recall the file.
+- While a delivery's indicators are still appearing (until their count has been stable for 1.5 s), an attachment added through another channel in that same moment would be attributed to the delivery.
+- A timeout cancels inspection between steps (per PDF page, per zip entry). One synchronous step (inflating a single entry of up to 50 MB, one pdf.js call) cannot be interrupted from the page thread; it is bounded by the size limits. A hard kill needs parsing in a worker inside an offscreen document (roadmap).
 
 ## 3. Architecture
 
@@ -65,7 +67,18 @@ event with files ─► QUARANTINED (event stopped, input cleared)
 - **PDF:** every page via `getTextContent` (line breaks kept), plus annotation contents, form-field values, link URLs and document properties. Image operators mark the page as uninspectable. A document with no readable text is unscannable (`no_text`); encrypted (`PasswordException`) and malformed files are unscannable. Limits are 300 pages and 25 MB, and the page is given back to the browser between pages. A second scan of a variant with line breaks rejoined catches values split across PDF lines.
 - **DOCX/XLSX/PPTX:** the zip central directory is checked **before** inflating: at most 2,000 entries, 50 MB per entry, 150 MB total, and compression ratio ≤ 100 for entries over 1 MB. Path traversal is rejected. Every `.xml` part is scanned (body, headers, footers, footnotes, endnotes, comments, glossary, custom XML, slides, notes, sheets, shared strings, document properties), plus external hyperlink targets from `.rels` parts. Runs are concatenated, so values split across formatting runs are found. Paragraph, table-row and cell boundaries are kept. Tracked deletions (`w:delText`) and field codes are scanned. Excel numeric cells (`<v>`) are scanned. Non-XML entries (media, embedded objects, `vbaProject.bin`) mark the file as partial. Macros are never executed (nothing is executed).
 - **Hidden content (0.4.2, from an automated security review):** besides the readable rendition, every inspected OOXML part is scanned in full: all character data, CDATA, XML comments and **every attribute value** (image alt text, field instructions, elements outside the known text tags, relationship targets in any attribute order or quote style). For PDF, all Info keys (including custom properties), the XMP packet, outline titles, every form field (including multi-value and widget-less fields) and document scripts are scanned. PDFs with JavaScript or earlier revisions (incremental updates beyond a single or linearized save) are marked partial, so the original is never delivered. These extra findings count toward the decision but are never copied into a sanitized file. The regression tests in `tests/unit/files.test.ts` ("hidden content") fail on 0.4.1.
+- **Fail-closed parsing (0.4.3, second automated review):** a PDF is partial whenever a metadata/outline/field/script call fails, a value collection hits its depth or count cap, or a metadata stream cannot be read. pdf.js returns an empty string for metadata it cannot parse, so uncompressed metadata streams are also scanned straight from the bytes. Revisions are detected from the cross-reference structure (more than one `startxref`/`%%EOF`, or any `/Prev`); the linearized exception applies only while its `/L` equals the real file length, so an appended update cannot reuse it. OOXML scanning also covers processing-instruction and declaration content, reads tags quote-aware (a `>` inside a value does not end the tag), and treats any part with a DTD/entity declaration as partial.
 - **Text:** strict UTF-8 (optional BOM) or UTF-16 with BOM. NUL bytes or invalid UTF-8 mean binary, which is unscannable.
+
+### Attachment approval (0.4.4)
+
+A delivery by the gate approves the attachment indicators it produces, for that composer, route and settings revision. Indicators already present and not covered by an approval stay unapproved. The approved count follows the indicators until they have been stable for 1.5 s, then it is fixed and can only go down (removals). Send is allowed with attachments only while every indicator is covered. An indicator added without a delivery, a removed-and-replaced attachment, navigation, a different composer or a settings change all remove the approval: the recognized Send path is blocked with "An attachment here was not checked by Boundry…" until the attachments are removed and attached again from the device.
+
+### Encodings, names and merged findings (0.4.4)
+
+- OOXML parts are decoded as UTF-8 (optional BOM) or UTF-16 LE/BE (BOM or recognisable start). Invalid bytes, an encoding declaration that disagrees with the bytes, or any other encoding make that part unreadable and the file partial: the original is never delivered. Two zip entries with the same name are rejected as malformed.
+- The file name is scanned with the same policy as the content, in the first decision. When the name is the only finding and the file was completely inspected, the copy offered is the **same bytes under a redacted name**; otherwise the rebuilt copy also gets a safe name.
+- Findings from the readable text, its line-rejoined variant, hidden content and the file name are all kept, each tagged with its origin. A value already found in the readable text is not counted again by another pass. Origins are never used as offsets into the body text.
 
 ### Sanitized copies (`sanitizedCopy`)
 
@@ -100,11 +113,11 @@ Legend: VERIFIED = automated tests on the real built extension (modeled pages) a
 
 Pathways (modeled pages, real extension): file picker **VERIFIED**, drag-and-drop **VERIFIED**, clipboard file paste **VERIFIED**, multiple files **VERIFIED**, cancel **VERIFIED**, repeated attempt during review **VERIFIED** (refused), navigation during inspection **VERIFIED** (nothing delivered), misleading extension **VERIFIED**. File System Access API and cloud pickers **UNSUPPORTED** (see residual risks).
 
-## 5. Test results (0.4.0)
+## 5. Test results
 
-`npm ci` + `npm run verify` (2026-11-06): **379 unit/integration tests passed, 74 browser tests passed, 0 failed, 0 skipped, 0 flaky** (`docs/results/tests.json`). Real-provider file tests: **none run** (UNTESTED). Key evidence:
+`npm run verify`: **440 unit/integration tests passed, 88 browser tests passed, 0 failed, 0 skipped, 0 flaky** (0.4.4, 2026-11-11) (`docs/results/tests.json`). Real-provider file tests: **none run** (UNTESTED). Key evidence:
 
-- `tests/unit/files.test.ts` (54 tests): identification, MIME/extension spoofing, real pdf.js parsing of hand-built PDFs (multi-page, images, image-only, annotations, metadata, embedded files, encrypted, malformed, line-split values), DOCX/XLSX/PPTX extraction (split runs, tables, tracked deletions, headers/footers/comments, hyperlinks, properties, media, macros, Unicode), zip bombs, path traversal, entry limits, malformed zips, encrypted/legacy Office, oversize, images, UTF-16, empty/whitespace, 5,000 findings, sanitized-copy verification and naming, in-memory snapshot.
+- `tests/unit/files.test.ts` (65 tests): identification, MIME/extension spoofing, real pdf.js parsing of hand-built PDFs (multi-page, images, image-only, annotations, metadata, embedded files, encrypted, malformed, line-split values), DOCX/XLSX/PPTX extraction (split runs, tables, tracked deletions, headers/footers/comments, hyperlinks, properties, media, macros, Unicode), zip bombs, path traversal, entry limits, malformed zips, encrypted/legacy Office, oversize, images, UTF-16, empty/whitespace, 5,000 findings, sanitized-copy verification and naming, in-memory snapshot.
 - `tests/e2e/files.spec.ts` (13 tests): upload-on-select model, asserting **both** the page-handler boundary and the captured request bodies. Covers PDF, DOCX by drop, image by picker and paste, clean PDF (exact bytes), "Attach anyway", multiple files, cancel and refusal of a second attempt, navigation during inspection, disguised PDF, and the three demo scenarios against the real demo receiver.
 - The core exfiltration tests fail on 0.3.3 (verified by running them against the previous code).
 
@@ -132,7 +145,7 @@ npm run demo:files
 npm run demo
 ```
 
-1. `npm run build`, then Edge → `edge://extensions` → **Reload** Boundry (version **0.4.0**).
+1. `npm run build`, then Edge → `edge://extensions` → **Reload** Boundry (version **0.4.4**).
 2. `npm run demo:files` (writes the synthetic files to `docs/test-files/`), then `npm run demo` → open http://127.0.0.1:4173 and confirm the badge reads **Boundry active**.
 3. **Demo 1 – sensitive PDF:** "Attach files" → `customer-report.pdf`. Dialog: _ATTACHMENT BLOCKED · 3 sensitive findings: Email addresses, Social Security number, Tokens & API keys · The original file was not attached._ Point at "Files that reached the receiver": **No files received**. Click **Attach sanitized copy**. The receiver shows `customer-report.boundry-redacted.md · … · no demo secrets`.
 4. **Demo 2 – Word:** `internal-report.docx` (token and SSN split across formatting runs). Same flow, ending with `internal-report.boundry-redacted.md · no demo secrets`.
@@ -142,9 +155,9 @@ npm run demo
 
 **Contingency.** If a live AI site changes its layout or blocks automation, run the same files on the demo page, which is the controlled evidence. If the badge says _Boundry unavailable_, reload the tab. If nothing happens on file selection, check that the extension was reloaded (version 0.4.0) and the tab reopened. Never present a live site as protected without the badge.
 
-## 8. Release summary
+## 8. Release summary for 0.4.0 (historical)
 
 - **Changed:** universal attachment quarantine; PDF/DOCX/XLSX/PPTX extraction; byte-level type identification; resource limits; verified sanitized copies; per-file review dialog (EN/ES); upload receiver in the demo page; synthetic demo files; credential/secret labels in detection; version 0.4.0. Two runtime dependencies were added: `pdfjs-dist@6.4.299` (Apache-2.0) and `fflate@0.8.3` (MIT). Runtime `npm audit --omit=dev` reports 0 vulnerabilities. The full `npm audit` reports a moderate `minimatch` advisory in the ESLint development toolchain, which is not shipped; the CI job runs the full audit and will flag it.
-- **Tested:** 379 unit/integration + 74 browser tests pass after a clean `npm ci`; invariant verified at the page-handler and network boundaries on modeled sites and on the demo page; performance measured (section 6).
+- **Tested:** 390 unit/integration + 74 browser tests pass after a clean `npm ci`; invariant verified at the page-handler and network boundaries on modeled sites and on the demo page; performance measured (section 6).
 - **Remaining risk:** residual pathways (section 2); live providers UNTESTED for files; no OCR, so images and scans are blocked rather than inspected. PDF text that pdf.js cannot decode (U+FFFD or private-use glyphs) marks the file as partial, so the original is never delivered. A font whose mapping produces _wrong but valid_ characters cannot be recognized, and such a PDF would look clean. A bare "key:" label is not treated as a credential label.
 - **Readiness:** the three demo scenarios pass end to end on the controlled demo page with the real extension and real upload receiver (`tests/e2e/files.spec.ts`, "demo page" tests). Live-provider file behaviour is unverified, so present file protection on the demo page.

@@ -1,4 +1,8 @@
-# Boundry v0.2 verification
+# Boundry verification notes
+
+This file is a running history: each section describes the tests added in that version and is kept as written. Current counts are in `results/tests.json`; the current file-protection evidence is in `FILE-PROTECTION.md`. Browser tests use modeled provider pages and are never live-provider verification.
+
+## v0.2
 
 Run `npm run verify`. `docs/results/tests.json` records current runner counts, and `evaluation.json` records the three-category development corpus and detector-only latency. The corpus is small, synthetic, implementation-informed and not a production accuracy estimate. A known miss is retained: short unlabeled secrets. Internationalized email now has explicit positive coverage.
 
@@ -33,3 +37,10 @@ A live agent run (ChatGPT, Claude, Gemini, M365 Copilot) found that redaction on
 **0.3.3, never block silently.** A live demo showed only the paste notice and no dialog. Several paths stopped a send without explanation: site still answering, previous send not yet confirmed, settings still loading, composer not recognized, and (a leak) a send-like button that could not be singled out was not checked at all. Each path now shows the dialog whenever the draft holds sensitive data, and the paste notice clears as soon as the box is emptied. The "never block silently" browser tests fail on 0.3.2 and pass on 0.3.3.
 
 **0.4.0, file protection.** `tests/unit/files.test.ts` and `tests/e2e/files.spec.ts` cover the attachment quarantine, PDF/OOXML extraction, limits and sanitized copies; the exfiltration tests assert both the page-handler boundary and captured upload bodies and fail on 0.3.3. Details and the support matrix: `FILE-PROTECTION.md`.
+
+**0.4.4, stabilization review.** Three confirmed defects and related issues, each with regressions (`tests/unit/stabilization.test.ts`, `tests/e2e/stabilization.spec.ts`):
+
+- A Word part encoded as UTF-16 was decoded as UTF-8 with replacement characters, so an SSN passed as clean and complete. Parts are now decoded as UTF-8 or UTF-16 LE/BE; inconsistent, unsupported or invalid encodings make the file partial. Reproduced on 0.4.3 (`clean, complete, 0 findings`) before the fix.
+- A clean attachment approved every later attachment through a global flag. Approval is now bound to the delivery's indicators, composer, route and settings revision. Six browser regressions fail on the pre-fix build.
+- File names were only scanned when a sanitized copy was built. They are now part of the first decision; a file whose only finding is its name is offered under a safe name with the same bytes. Reproduced on 0.4.3 before the fix.
+- Also covered: merged findings from every pass without double counting, Unicode company-term matching, budgeted extraction (deadline, incremental size limit, cancellation), duplicate zip entries, file-review badge state and activity counts for withheld files, and an unrecognized Send control shown as unavailable.

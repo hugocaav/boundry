@@ -116,7 +116,7 @@ export function assessDemo(text: string, terms: readonly string[] = []): Assessm
     return { decision: 'BLOCK', findings: [], reason: 'scan_error' };
   }
 }
-const decide = (findings: SensitiveFinding[]): Decision =>
+export const decide = (findings: SensitiveFinding[]): Decision =>
   findings.some((f) => (POLICY[f.type as DemoCategory] ?? 'BLOCK') === 'BLOCK')
     ? 'BLOCK'
     : findings.length
@@ -126,6 +126,7 @@ const OVERLAP = 1_000;
 /** Files can exceed the prompt cap: scan overlapping windows. Offsets are file-relative. */
 export function assessFile(text: string, terms: readonly string[] = []): Assessment {
   const findings: SensitiveFinding[] = [];
+  const seen = new Set<string>(); // windows overlap: count a finding in the overlap once
   for (
     let offset = 0;
     offset === 0 || offset < text.length;
@@ -133,8 +134,12 @@ export function assessFile(text: string, terms: readonly string[] = []): Assessm
   ) {
     const result = assessDemo(text.slice(offset, offset + MAX_PROMPT_LENGTH), terms);
     if (result.reason) return result;
-    for (const f of result.findings)
+    for (const f of result.findings) {
+      const key = `${f.type}:${f.start + offset}:${f.end + offset}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
       findings.push({ ...f, start: f.start + offset, end: f.end + offset });
+    }
   }
   return { findings, decision: decide(findings) };
 }

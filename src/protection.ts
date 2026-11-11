@@ -9,7 +9,7 @@ import type { ActivityEvent } from './activity';
 import { onLanguageChange, t } from './i18n';
 import { createAttachmentGate, type ReviewItem } from './files/gate';
 
-export const VERSION = '0.4.2';
+export const VERSION = '0.4.4';
 type Snapshot = { composer: Composer; text: string; route: string; revision: number };
 export function installProtection(adapter: SiteAdapter, initial: Settings) {
   let settings = initial,
@@ -25,9 +25,63 @@ export function installProtection(adapter: SiteAdapter, initial: Settings) {
   let last: { composer: Composer; text: string; route: string; at: number } | undefined;
   let error: Assessment['reason'] | undefined;
   let syncBlocked: string | undefined;
-  // Attachment chips are trusted only right after the gate delivered approved files.
-  let files: 'none' | 'clean' = 'none';
-  let filesAt = 0;
+  // Attachment approval. A gate delivery approves the attachment indicators it produces, for
+  // this composer, route and settings revision only. While the delivery's indicators are still
+  // appearing ("open"), the ceiling follows the count; once the count has been stable it is fixed.
+  // Later the ceiling only goes down (removals), so an indicator that appears without a delivery
+  // (a cloud-drive picker, a paste the gate did not see) exceeds it and blocks Send.
+  let approval:
+    | {
+        composer: Composer;
+        route: string;
+        revision: number;
+        ceiling: number;
+        open: boolean;
+        openedAt: number;
+        stableAt: number;
+        last: number;
+        tainted: boolean;
+      }
+    | undefined;
+  const chipCount = (c: Composer) =>
+    adapter.attachmentCount?.(c) ?? (adapter.attachments(c) ? 1 : 0);
+  const reconcile = () => {
+    if (!approval) return;
+    const c = adapter.composer();
+    if (
+      c !== approval.composer ||
+      approval.route !== location.href ||
+      approval.revision !== revision
+    ) {
+      approval = undefined;
+      return;
+    }
+    const n = chipCount(c);
+    const now = Date.now();
+    if (approval.open) {
+      if (n !== approval.last) {
+        approval.last = n;
+        approval.stableAt = now;
+      }
+      approval.ceiling = n;
+      // Closed once indicators exist and stopped changing, or when none ever appeared.
+      if ((n > 0 && now - approval.stableAt >= 1500) || now - approval.openedAt >= 10_000)
+        approval.open = false;
+    } else {
+      if (n < approval.ceiling) approval.ceiling = n;
+      if (n === 0) approval = undefined;
+    }
+  };
+  /** True when nothing is attached, or every indicator is covered by a current approval. */
+  const attachmentsApproved = (c: Composer) => {
+    const n = chipCount(c);
+    if (!n) return true;
+    reconcile();
+    return Boolean(approval && !approval.tainted && n <= approval.ceiling);
+  };
+  let foreignBefore = false;
+  // While a file review dialog is open (badge and popup show "review").
+  let fileReview = false;
   // A file review dialog cancels its attempt whenever it is closed without an action.
   let onDialogClosed: (() => void) | undefined;
   let noticeCopy: (() => string) | undefined;
@@ -91,6 +145,7 @@ export function installProtection(adapter: SiteAdapter, initial: Settings) {
     const cancelled = onDialogClosed;
     closeDialog = undefined;
     onDialogClosed = undefined;
+    fileReview = false;
     review = undefined;
     permit = undefined;
     fn?.();
@@ -172,7 +227,7 @@ export function installProtection(adapter: SiteAdapter, initial: Settings) {
               if (
                 !matches(original) ||
                 assessDemo(readComposer(c), settings.terms).decision !== 'WARN' ||
-                (adapter.attachments(c) && files !== 'clean')
+                !attachmentsApproved(c)
               ) {
                 close();
                 return;
@@ -284,8 +339,9 @@ export function installProtection(adapter: SiteAdapter, initial: Settings) {
       if (assessDemo(text, settings.terms).findings.length) explain();
       return;
     }
-    const attached = adapter.attachments(c);
-    if (!text.trim() && !(attached && files === 'clean')) {
+    const attached = chipCount(c) > 0;
+    const approved = attachmentsApproved(c);
+    if (!text.trim() && !(attached && approved)) {
       stop();
       return;
     }
@@ -313,7 +369,7 @@ export function installProtection(adapter: SiteAdapter, initial: Settings) {
       return;
     }
     const result: Assessment =
-      attached && files !== 'clean'
+      attached && !approved
         ? { decision: 'BLOCK', findings: [], reason: 'attachments' }
         : syncBlocked === text
           ? { decision: 'BLOCK', findings: [], reason: 'sync_error' }
@@ -341,6 +397,7 @@ export function installProtection(adapter: SiteAdapter, initial: Settings) {
             found
               ? `${item.findings.length} ${t(item.findings.length === 1 ? 'fileFinding' : 'fileFindings')}: ${found}`
               : t('fileNoFindings'),
+            item.findings.some((f) => f.origin === 'name') ? t('fileNameSensitive') : '',
             item.scanComplete ? '' : reason,
             (item.status !== 'clean' || !item.scanComplete) &&
             !item.sanitized &&
@@ -354,9 +411,31 @@ export function installProtection(adapter: SiteAdapter, initial: Settings) {
     active: () => !disposed && (!ready || settings.enabled),
     terms: () => settings.terms,
     report,
+    delivering: () => {
+      // Indicators present before this delivery that no approval covers stay unapproved after it.
+      const c = adapter.composer();
+      reconcile();
+      foreignBefore = Boolean(
+        c && chipCount(c) > (approval && !approval.tainted ? approval.ceiling : 0),
+      );
+    },
     delivered: () => {
-      files = 'clean';
-      filesAt = Date.now();
+      const c = adapter.composer();
+      if (!c) return; // no recognized composer: nothing to approve, sends are guarded anyway
+      const n = chipCount(c);
+      const now = Date.now();
+      const foreign = foreignBefore;
+      approval = {
+        composer: c,
+        route: location.href,
+        revision,
+        ceiling: n,
+        open: true,
+        openedAt: now,
+        stableAt: now,
+        last: n,
+        tainted: foreign || Boolean(approval?.tainted),
+      };
     },
     notify: (kind) => {
       const c = adapter.composer();
@@ -395,6 +474,7 @@ export function installProtection(adapter: SiteAdapter, initial: Settings) {
         items.map((item) => () => describe(item)),
       );
       onDialogClosed = actions.cancel;
+      fileReview = true;
     },
   });
   const paste = (event: Event) => {
@@ -430,6 +510,10 @@ export function installProtection(adapter: SiteAdapter, initial: Settings) {
   badgeWrap.append(badgeLabel);
   badgeRoot.append(badgeStyle, badgeWrap);
   document.documentElement.append(badge);
+  // A draft exists but the site's Send control is not recognized (e.g. a localized label): Enter is
+  // still checked, clicks on that control cannot be, so the page must not read as protected.
+  const sendUnknown = (c: Composer) =>
+    Boolean(readComposer(c).trim()) && !adapter.sending(c) && !adapter.sendButton(c);
   const getStatus = () => {
     const composer = adapter.composer();
     return {
@@ -442,11 +526,11 @@ export function installProtection(adapter: SiteAdapter, initial: Settings) {
         ? 'error'
         : !settings.enabled
           ? 'disabled'
-          : !composer || adapter.unsupported()
+          : !composer || adapter.unsupported() || sendUnknown(composer)
             ? 'unsupported'
             : error
               ? 'error'
-              : review
+              : review || fileReview
                 ? 'review'
                 : pending
                   ? 'pending'
@@ -487,10 +571,7 @@ export function installProtection(adapter: SiteAdapter, initial: Settings) {
       if (notice.isConnected) placeNotice(notice); // the box grows as pasted text lands
     }
     if (review && !matches(review)) close();
-    if (files !== 'none' && Date.now() - filesAt > 5000) {
-      const c = adapter.composer();
-      if (!c || !adapter.attachments(c)) files = 'none';
-    }
+    reconcile();
     if (pending) {
       if (
         pending.route !== location.href ||

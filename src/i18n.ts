@@ -14,7 +14,7 @@ const en = {
   activeDetail: 'Your new text messages are checked before you send.',
   disabledDetail: 'Messages can be sent without checks.',
   unsupportedDetail:
-    'Open ChatGPT, Claude, Gemini or Copilot. If it is already open, reload the tab.',
+    'Boundry cannot confirm protection here. Open a supported chat or reload the tab. If it stays unavailable, do not rely on it on this page.',
   errorDetail: 'Reload this tab to restore checks. Supported sends remain blocked.',
   reviewDetail: 'Review the flagged information in your message.',
   pendingDetail: 'Waiting for confirmation that your message was sent.',
@@ -33,7 +33,7 @@ const en = {
   enable: 'Enable protection',
   enabledHint: 'Check messages before sending.',
   scope:
-    'For new messages on ChatGPT, Claude, Gemini and Copilot. Text files are checked when attached; other files, voice and edits to past messages are not.',
+    'New messages on ChatGPT, Claude, Gemini and Copilot. Attached files are checked first. Not covered: cloud pickers, voice, edits to past messages.',
   redaction: 'Redaction changes your draft. Review it, then press Send yourself.',
   saved: 'Settings saved on this device.',
   saving: 'Saving…',
@@ -47,7 +47,8 @@ const en = {
   unchecked: 'This prompt could not be checked',
   sensitiveDetail: 'Review the detected information before sharing your message.',
   too_long: 'This prompt exceeds the 100,000-character scan limit. Shorten it before sending.',
-  attachments: 'Remove the attachment: only text files (.txt, .csv, .json, .md…) can be checked.',
+  attachments:
+    'An attachment here was not checked by Boundry (for example, one added from a cloud drive, or added before a settings or page change). Remove the attachments and attach the files from this device again.',
   sync_error:
     'The editor did not confirm this change. Review the draft and try again; nothing was sent by Boundry.',
   send_timeout:
@@ -115,6 +116,7 @@ const en = {
   fileReason_revisions:
     'keeps earlier edited versions that cannot be inspected; only a text copy can be attached',
   fileReason_sanitize_failed: 'a verified sanitized copy could not be created',
+  fileNameSensitive: 'the file name itself contains sensitive information',
 };
 const es: typeof en = {
   protection: 'Protección',
@@ -131,7 +133,7 @@ const es: typeof en = {
   activeDetail: 'Tus mensajes nuevos de texto se revisan antes de enviarlos.',
   disabledDetail: 'Los mensajes se pueden enviar sin revisión.',
   unsupportedDetail:
-    'Abre ChatGPT, Claude, Gemini o Copilot. Si ya está abierto, recarga la pestaña.',
+    'Boundry no puede confirmar la protección aquí. Abre un chat compatible o recarga la pestaña. Si sigue sin estar disponible, no confíes en él en esta página.',
   errorDetail:
     'Recarga esta pestaña para restablecer la revisión. Los envíos compatibles siguen bloqueados.',
   reviewDetail: 'Revisa la información señalada en tu mensaje.',
@@ -151,7 +153,7 @@ const es: typeof en = {
   enable: 'Activar protección',
   enabledHint: 'Revisar mensajes antes de enviarlos.',
   scope:
-    'Mensajes nuevos en ChatGPT, Claude, Gemini y Copilot. Los archivos de texto se revisan al adjuntarlos; otros archivos, la voz y las ediciones anteriores no.',
+    'Mensajes nuevos en ChatGPT, Claude, Gemini y Copilot. Los adjuntos se revisan antes. No incluye: archivos desde la nube, voz ni ediciones anteriores.',
   redaction: 'Ocultar datos modifica el borrador. Revísalo y pulsa Enviar tú mismo.',
   saved: 'Ajustes guardados en este dispositivo.',
   saving: 'Guardando…',
@@ -166,7 +168,7 @@ const es: typeof en = {
   sensitiveDetail: 'Revisa la información detectada antes de compartir tu mensaje.',
   too_long: 'Este mensaje supera el límite de 100,000 caracteres. Acórtalo antes de enviarlo.',
   attachments:
-    'Quita el adjunto: solo se pueden revisar archivos de texto (.txt, .csv, .json, .md…).',
+    'Boundry no revisó un adjunto de este mensaje (por ejemplo, uno agregado desde la nube, o antes de un cambio de ajustes o de página). Quita los adjuntos y vuelve a adjuntar los archivos desde este dispositivo.',
   sync_error:
     'El editor no confirmó el cambio. Revisa el borrador e inténtalo de nuevo; Boundry no envió nada.',
   send_timeout:
@@ -237,6 +239,7 @@ const es: typeof en = {
   fileReason_revisions:
     'guarda versiones anteriores editadas que no se pueden revisar; solo se puede adjuntar una copia en texto',
   fileReason_sanitize_failed: 'no se pudo crear una copia verificada sin datos sensibles',
+  fileNameSensitive: 'el nombre del archivo contiene información sensible',
 };
 let language: Language = 'en';
 const listeners = new Set<() => void>();

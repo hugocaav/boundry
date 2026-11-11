@@ -1,5 +1,5 @@
 import { unzipSync, type UnzipFileInfo } from 'fflate';
-import { LIMITS } from './limits';
+import { expired, LIMITS, pause, type Budget } from './limits';
 import type { Extraction } from './types';
 
 type Kind = 'docx' | 'xlsx' | 'pptx';
@@ -41,16 +41,26 @@ const attributes = (source: string): Record<string, string> =>
     ]),
   );
 
-/** Every piece of character data, CDATA, comment and attribute value, one per line (for scanning). */
+// Tag attributes, quote-aware: a ">" inside a quoted value does not end the tag.
+const ATTRS = `((?:"[^"]*"|'[^']*'|[^'">])*)`;
+const EVERYTHING = new RegExp(
+  `<!\\[CDATA\\[([\\s\\S]*?)\\]\\]>|<!--([\\s\\S]*?)-->|<[?!]${ATTRS}>|<\\/?[\\w:.-]+${ATTRS}>|([^<]+)`,
+  'g',
+);
+/** DTDs can define entities that other readers expand; such a part cannot be fully inspected. */
+export const hasDoctype = (xml: string) => /<!(DOCTYPE|ENTITY)\b/i.test(xml);
+
+/**
+ * Every piece of character data, CDATA, comment, processing instruction / declaration content and
+ * attribute value, one per line (for scanning).
+ */
 export function xmlEverything(xml: string): string {
   const out: string[] = [];
-  for (const m of xml.matchAll(
-    /<!\[CDATA\[([\s\S]*?)\]\]>|<!--([\s\S]*?)-->|<[?!][^>]*>|<\/?[\w:.-]+([^>]*)>|([^<]+)/g,
-  )) {
-    const [, cdata, comment, attrs, chars] = m;
+  for (const m of xml.matchAll(EVERYTHING)) {
+    const [, cdata, comment, declaration, attrs, chars] = m;
     const pieces =
-      cdata !== undefined || comment !== undefined
-        ? [(cdata ?? comment)!]
+      cdata !== undefined || comment !== undefined || declaration !== undefined
+        ? [(cdata ?? comment ?? declaration)!]
         : chars !== undefined
           ? [decodeXml(chars)]
           : Object.values(attributes(attrs ?? ''));
@@ -63,8 +73,11 @@ export function xmlEverything(xml: string): string {
 export function xmlText(xml: string, everyTextNode = false): string {
   let out = '';
   let inText = false;
-  // Declarations, processing instructions and comments (<?…?>, <!…>) are skipped.
-  for (const m of xml.matchAll(/<[?!][^>]*>|<(\/?)([\w:.-]+)[^>]*?(\/?)>|([^<]+)/g)) {
+  // Declarations, processing instructions and comments (<?…?>, <!…>) are skipped here (they are
+  // scanned by xmlEverything); attribute values may contain ">".
+  for (const m of xml.matchAll(
+    /<[?!](?:"[^"]*"|'[^']*'|[^'">])*>|<(\/?)([\w:.-]+)(?:"[^"]*"|'[^']*'|[^'">/])*(\/?)>|([^<]+)/g,
+  )) {
     const [, closing, tag, selfClosing, chars] = m;
     if (tag === undefined && chars === undefined) continue;
     if (chars !== undefined) {
@@ -100,46 +113,104 @@ const order = (name: string) => {
   return n ? Number(n[1]) : 0;
 };
 
-export function extractOoxml(bytes: Uint8Array): Extraction {
-  let entries = 0;
-  let total = 0;
-  let violation: Extraction['reason'];
-  const uninspectable: string[] = [];
-  let files: Record<string, Uint8Array>;
+/**
+ * Decode one XML part. Supported: UTF-8 (optional BOM) and UTF-16 LE/BE (BOM, or recognisable from
+ * the first "<?"). Invalid bytes, or an encoding declaration that disagrees with the bytes or names
+ * anything else, return null: the part is then unreadable, never "inspected".
+ */
+export function decodeXmlPart(bytes: Uint8Array): string | null {
+  const b = (i: number) => bytes[i];
+  let encoding: 'utf-8' | 'utf-16le' | 'utf-16be' = 'utf-8';
+  if (b(0) === 0xff && b(1) === 0xfe) encoding = 'utf-16le';
+  else if (b(0) === 0xfe && b(1) === 0xff) encoding = 'utf-16be';
+  else if (b(0) === 0x3c && b(1) === 0x00) encoding = 'utf-16le';
+  else if (b(0) === 0x00 && b(1) === 0x3c) encoding = 'utf-16be';
+  let text: string;
   try {
-    files = unzipSync(bytes, {
-      // Decide from the central directory BEFORE inflating anything.
+    text = new TextDecoder(encoding, { fatal: true }).decode(bytes);
+  } catch {
+    return null;
+  }
+  if (text.includes('\0')) return null;
+  const declared = /^\s*<\?xml\b[^>]*?\bencoding\s*=\s*["']([^"']*)["']/i.exec(text.slice(0, 200));
+  if (declared) {
+    const name = declared[1]!.toLowerCase();
+    const family = /^(utf-?8|us-ascii|ascii)$/.test(name)
+      ? 'utf-8'
+      : /^utf-?16(le|be)?$/.test(name)
+        ? 'utf-16'
+        : 'other';
+    if (family === 'other' || !encoding.startsWith(family)) return null;
+  }
+  return text;
+}
+
+export async function extractOoxml(bytes: Uint8Array, budget: Budget): Promise<Extraction> {
+  // Pass 1: read the central directory only. Nothing is inflated until every limit has passed.
+  const listed: UnzipFileInfo[] = [];
+  try {
+    unzipSync(bytes, {
       filter: (f: UnzipFileInfo) => {
-        entries++;
-        if (entries > LIMITS.maxZipEntries) violation = 'too_large';
-        if (/(^|\/)\.\.(\/|$)|^[/\\]|\\/.test(f.name)) violation = 'malformed';
-        const isPart = /\.(xml|rels)$/i.test(f.name);
-        if (!isPart) {
-          if (!f.name.endsWith('/')) uninspectable.push(f.name);
-          return false;
-        }
-        if (f.originalSize > LIMITS.maxZipEntryBytes) violation = 'too_large';
-        if (
-          f.originalSize > 1_000_000 &&
-          f.originalSize / Math.max(f.size, 1) > LIMITS.maxCompressionRatio
-        )
-          violation = 'too_large';
-        total += f.originalSize;
-        if (total > LIMITS.maxZipTotalBytes) violation = 'too_large';
-        return !violation;
+        if (listed.length <= LIMITS.maxZipEntries) listed.push(f);
+        return false;
       },
     });
   } catch {
     return { reason: 'malformed' };
   }
-  if (violation) return { reason: violation };
-  const names = Object.keys(files);
-  const kind = names.map((n) => MAIN[n]).find(Boolean);
-  if (!kind || !files['[Content_Types].xml']) return { reason: 'archive' };
-  const decoder = new TextDecoder('utf-8', { fatal: false });
-  const read = (n: string) => decoder.decode(files[n]);
+  if (listed.length > LIMITS.maxZipEntries) return { reason: 'too_large' };
+  const uninspectable: string[] = [];
+  const partNames: string[] = [];
+  let total = 0;
+  for (const f of listed) {
+    if (/(^|\/)\.\.(\/|$)|^[/\\]|\\/.test(f.name)) return { reason: 'malformed' };
+    if (!/\.(xml|rels)$/i.test(f.name)) {
+      if (!f.name.endsWith('/')) uninspectable.push(f.name);
+      continue;
+    }
+    // Two entries with one name: readers disagree on which one counts.
+    if (partNames.includes(f.name)) return { reason: 'malformed' };
+    if (f.originalSize > LIMITS.maxZipEntryBytes) return { reason: 'too_large' };
+    if (
+      f.originalSize > 1_000_000 &&
+      f.originalSize / Math.max(f.size, 1) > LIMITS.maxCompressionRatio
+    )
+      return { reason: 'too_large' };
+    total += f.originalSize;
+    if (total > LIMITS.maxZipTotalBytes) return { reason: 'too_large' };
+    partNames.push(f.name);
+  }
+  const kind = partNames.map((n) => MAIN[n]).find(Boolean);
+  if (!kind || !partNames.includes('[Content_Types].xml')) return { reason: 'archive' };
+  // Pass 2: inflate and decode one part at a time, so the deadline and the extracted-size limit
+  // are enforced between parts and the page gets a chance to breathe.
+  const parts = new Map<string, string>();
+  let yielded = Date.now();
+  for (const name of partNames) {
+    if (expired(budget)) return { reason: 'timeout' };
+    let raw: Uint8Array | undefined;
+    try {
+      raw = unzipSync(bytes, { filter: (f) => f.name === name })[name];
+    } catch {
+      return { reason: 'malformed' };
+    }
+    const decoded = raw ? decodeXmlPart(raw) : null;
+    if (decoded === null) uninspectable.push(name);
+    else {
+      budget.chars += decoded.length;
+      if (budget.chars > LIMITS.maxExtractedChars) return { reason: 'too_large' };
+      parts.set(name, decoded);
+    }
+    if (Date.now() - yielded > 16) {
+      await pause();
+      yielded = Date.now();
+    }
+  }
+  const undecodable = partNames.some((n) => !parts.has(n));
+  const names = [...parts.keys()];
+  const read = (n: string) => parts.get(n) ?? '';
   const shared =
-    kind === 'xlsx' && files['xl/sharedStrings.xml']
+    kind === 'xlsx' && parts.has('xl/sharedStrings.xml')
       ? [...read('xl/sharedStrings.xml').matchAll(/<si\b[^>]*>([\s\S]*?)<\/si>/g)].map((m) =>
           xmlText(m[1]!).replace(/\n+$/, ''),
         )
@@ -179,6 +250,9 @@ export function extractOoxml(bytes: Uint8Array): Extraction {
   if (kind === 'xlsx' && shared.length) sections.push(`## Shared strings\n\n${shared.join('\n')}`);
   const text = sections.join('\n\n');
   const macro = uninspectable.some((n) => /vbaProject\.bin$/i.test(n));
+  const foreign = uninspectable.some((n) => !/\.(xml|rels)$/i.test(n));
+  // OOXML never needs a DTD; a part that declares one could expand entities we do not.
+  for (const n of names) if (/\.(xml|rels)$/i.test(n) && hasDoctype(read(n))) uninspectable.push(n);
   return {
     format: kind,
     text,
@@ -189,6 +263,12 @@ export function extractOoxml(bytes: Uint8Array): Extraction {
       .map((n) => xmlEverything(read(n)))
       .join('\n'),
     complete: uninspectable.length === 0,
-    reason: uninspectable.length ? (macro ? 'macros' : 'embedded') : undefined,
+    reason: !uninspectable.length
+      ? undefined
+      : macro
+        ? 'macros'
+        : undecodable && !foreign
+          ? 'unreadable'
+          : 'embedded',
   };
 }

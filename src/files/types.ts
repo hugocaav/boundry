@@ -34,6 +34,9 @@ export interface Extraction {
   reason?: FileReason;
 }
 
+/** Where a finding was seen: readable text, line-rejoined text, hidden content or the file name. */
+export type FileFinding = SensitiveFinding & { origin: 'text' | 'joined' | 'hidden' | 'name' };
+
 export type FileStatus = 'clean' | 'warning' | 'blocked' | 'unscannable' | 'error';
 
 export interface FileInspection {
@@ -44,7 +47,11 @@ export interface FileInspection {
   status: FileStatus;
   /** False when images/embedded objects/etc. could not be inspected: the original is never delivered. */
   scanComplete: boolean;
-  findings: SensitiveFinding[];
+  /**
+   * Findings from every pass, for the decision and for display. `origin` says where each was
+   * found; offsets are relative to that source only and are never used to edit the body text.
+   */
+  findings: FileFinding[];
   reason?: FileReason;
   /** Extracted text (sanitized copies are built from it). Absent when nothing could be read. */
   text?: string;

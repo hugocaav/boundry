@@ -1,5 +1,7 @@
 # Boundry — technical report (state at v0.3.3, 2026-11-06)
 
+> **Historical document.** It describes Boundry 0.3.3 and is kept as written. Statements here that only text files are inspected, that other files pass to the page before Send is blocked, and that PDF/Word support is future work are no longer true. Current behaviour: `ARCHITECTURE.md` and `FILE-PROTECTION.md`.
+
 > **Update 0.4.0:** file protection described in sections 6 and 10.1 below has been implemented and supersedes them; see [`FILE-PROTECTION.md`](FILE-PROTECTION.md) for the current attachment boundary, extraction, support matrix and evidence.
 
 Context document for another engineer or AI model. It describes what the code does **now**, how it was verified, its known limits, and the planned work on documents (PDF, Word, other files). File paths are relative to the repository root.

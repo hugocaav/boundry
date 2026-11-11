@@ -2,7 +2,8 @@ import { test as base, chromium, type BrowserContext } from '@playwright/test';
 import path from 'node:path';
 export const test = base.extend<{ context: BrowserContext; extensionId: string }>({
   context: async ({}, use) => {
-    const extension = path.resolve('.output/chrome-mv3');
+    // BOUNDRY_EXTENSION points at another build, e.g. to show a regression test failing on it.
+    const extension = path.resolve(process.env.BOUNDRY_EXTENSION ?? '.output/chrome-mv3');
     const context = await chromium.launchPersistentContext('', {
       channel: 'chromium',
       headless: !process.env.HEADED,

@@ -1,5 +1,7 @@
 # Live Edge verification — 2026-10-22
 
+> **Historical evidence.** Live results for Boundry 0.2.x, kept as recorded. They do not cover later features or versions.
+
 ## 0.2.2 follow-up: user-reported SSN miss
 
 The user reported that a compact SSN in the sentence `mi SSN es …` was transmitted in 0.2.1. Earlier live acceptance covered `SSN: …` and must not be interpreted as comprehensive SSN detection. The detector required the value immediately after the SSN label; connecting words `es` and `is` caused a miss.

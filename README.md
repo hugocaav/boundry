@@ -1,25 +1,31 @@
-# Boundry v0.4.2 — local checks before prompts and files reach AI chat sites
+# Boundry v0.4.4 — local checks before prompts and files reach AI chat sites
 
-Boundry is an Edge/Chrome (Manifest V3) extension. It checks what you are about to send to **ChatGPT, Claude, Gemini or Copilot** on your own device, before it leaves the browser. No server, API key or account is involved.
+Boundry is an Edge/Chrome (Manifest V3) extension. It checks what you are about to send to **ChatGPT, Claude, Gemini, Copilot or Microsoft 365 Copilot** on your own device, before it leaves the browser. No server, API key or account is involved.
 
 | Category                                                      | What happens                                                |
 | ------------------------------------------------------------- | ----------------------------------------------------------- |
 | SSN, tokens & API keys, passwords, private keys, card numbers | **Block** — Cancel, Edit or Redact draft; no "send anyway"  |
 | Email addresses, phone numbers, your company terms            | **Review** — Redact draft or Send anyway (one attempt only) |
 
-New in 0.4.0 — **file protection** (details: [`docs/FILE-PROTECTION.md`](docs/FILE-PROTECTION.md)):
+## What it does today
 
-- Every file chosen, dropped or pasted is **quarantined before the site's code sees it**, inspected locally, and only approved bytes are delivered. Previously, PDFs, Word files and images reached sites that upload on selection.
-- Real inspection of **PDF** (pdf.js) and **Word/Excel/PowerPoint** (OOXML), plus text formats. Images, scans, archives, encrypted and unknown files are rejected as uninspectable, never treated as safe.
-- **Attach sanitized copy**: a new file built from the inspected text with every sensitive value replaced, re-scanned before delivery.
+- **Messages**: Enter, the Send button and form submits are checked before the site's own code runs. Redaction replaces values in the draft and never sends by itself.
+- **Files** ([`docs/FILE-PROTECTION.md`](docs/FILE-PROTECTION.md)): every file chosen, dropped or pasted is held back before the site's code sees it and inspected locally. This covers PDF, Word, Excel, PowerPoint and text formats, including the file name. Images, scans, archives, encrypted, legacy-Office and unknown files are rejected as uninspectable, never treated as safe.
+- **Sanitized copies**: instead of a blocked original you can attach a new file built from the inspected text with sensitive values replaced (a text or Markdown rendition, not the original layout), or the same file under a safe name when only its name was sensitive. Copies are re-scanned before delivery.
+- **Company terms** (Settings): whole-term, case-insensitive matching, including accented text.
+- **Activity summary** (popup): 7-day counts with Export and Clear. Counts and category names only.
+- **English/Spanish** interface.
 
-New in 0.3.0:
+## What it does not do
 
-- **More categories**: payment cards (Luhn-checked), password assignments, private key blocks and phone numbers join SSN, token and email.
-- **Company terms** (Settings): one per line — client names, project codenames, labels like "CONFIDENTIAL". Matches ask for review and can be redacted.
-- **Activity summary** (popup): blocked / reviewed / redacted / sent-anyway / files-stopped counts for the last 7 days, with Export (JSON) and Clear. Counts and category names only — never message text.
-- **More sites**: Claude, Gemini, Copilot and Microsoft 365 Copilot (`copilot.cloud.microsoft`, `m365.cloud.microsoft`) alongside ChatGPT.
-- **Paste notice**: pasting sensitive text shows an early heads-up next to the message box; the send-time check still applies.
+Boundry is a browser-side guardrail, **not network DLP and not a guarantee against every disclosure**:
+
+- Not covered: cloud-drive pickers and the File System Access API, direct API calls, native apps, voice, edits to earlier messages, site autosave of drafts, frames the extension does not run in, obfuscated values and meaning-level confidentiality. Attachments Boundry did not check (for example from a cloud picker) keep the recognized Send path blocked, but the file itself has already reached the site.
+- Detection is pattern-based: false positives and misses remain possible. "Inspected" means the extractable text and hidden fields were scanned; images inside documents are not read (no OCR), so such originals are withheld and only a text copy is offered.
+- An unknown page layout shows **Boundry unavailable**. Enter in a recognized message box is still checked, but a Send control Boundry cannot identify is not. Do not rely on a page without the **Boundry active** badge.
+- Users can disable or remove the extension.
+
+**Verification status.** Automated browser tests run the real built extension against _modeled_ provider pages, not the providers. Recorded live checks cover messages on ChatGPT, Claude, Gemini and Microsoft 365 Copilot (see `docs/results/`). File handling has no recorded live evidence on any provider, and consumer Copilot is unverified.
 
 ## Build and load in Edge
 
@@ -28,18 +34,21 @@ npm ci
 npm run build
 ```
 
-Edge → `edge://extensions` → Developer mode → **Load unpacked** → `.output/chrome-mv3`. After updating, click **Reload** on the extension and reload each AI tab. The page badge must say **Boundry active** before you rely on it.
+Edge → `edge://extensions` → Developer mode → **Load unpacked** → `.output/chrome-mv3`. After updating, click **Reload** on the extension and reload each AI tab.
 
-Step-by-step manual checks: [`docs/TEST-GUIDE.md`](docs/TEST-GUIDE.md).
+Manual checks: [`docs/TEST-GUIDE.md`](docs/TEST-GUIDE.md). Demo script: [`docs/DEMO.md`](docs/DEMO.md).
 
 ## Verification
 
-`npm run verify` runs types, lint, unit/integration tests, builds, formatting, real-extension browser tests and the synthetic evaluation. Browser tests use modeled pages for ChatGPT, Gemini (built from its live structure), Claude and Copilot, not the providers themselves. Live results are kept separately in `docs/results/` (`live-0.3.0.json`); a visible warning is not proof of what a provider received.
+`npm run verify` runs types, lint, unit/integration tests, builds, formatting, real-extension browser tests and the synthetic evaluation; results are written to `docs/results/tests.json`. The real-Lexical editor test is opt-in (`LEXICAL=1`, needs network) and is not part of that run.
 
-## Limits
+The controlled demo (`npm run demo`, http://127.0.0.1:4173) needs the Vite **development server**: its receiver endpoints (`/api/submissions`, `/api/uploads`) live there. The static `demo-dist` build has the page but no receiver.
 
-This is a browser-side guardrail, not network DLP. Sites can read drafts/autosave independently; direct API calls, voice, edits to earlier messages, images/PDFs, obfuscated values and meaning-level confidentiality are not covered. Claude and consumer Copilot selectors are best-effort until verified signed-in (M365 Copilot editor/Send ids come from a signed-in session; its attachment chips are still unverified); unknown layouts fail closed (sends blocked, badge "Boundry unavailable"). Users can disable the extension. Detection is pattern-based: false positives and misses remain possible.
+`npm audit --omit=dev` reports no advisories. The full tree reports one moderate advisory (minimatch < 11.0.1, GHSA-g3hv-75wg-m249) reached only through ESLint and typescript-eslint, whose latest releases still require minimatch 10.x; it affects linting on a developer machine, not the extension.
 
 Stored locally: on/off, company terms, language and dated activity counts. Never stored or sent: prompt text, file contents, detected values.
 
-See `docs/ARCHITECTURE.md`, `docs/TESTING.md`, `docs/TEST-GUIDE.md` and `docs/ROADMAP.md`.
+## Documents
+
+Current: `docs/ARCHITECTURE.md`, `docs/FILE-PROTECTION.md`, `docs/TESTING.md`, `docs/TEST-GUIDE.md`, `docs/DEMO.md`, `docs/ROADMAP.md`.
+Historical (kept as written, not current behaviour): `docs/TECHNICAL-REPORT.md` (0.3.3), `docs/LIVE-DEMO-RESULTS.md` and `docs/COBERTURA-DEMO.md` (0.2.x), and dated files in `docs/results/`.

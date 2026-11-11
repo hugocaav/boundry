@@ -1,13 +1,12 @@
-import { assessDemo, assessFile } from '../profile';
+import { assessDemo, assessFile, decide } from '../profile';
 import { redact } from '../core/redactor';
-import type { Decision } from '../core/types';
+import type { SensitiveFinding } from '../core/types';
 import { decodeText, identify } from './identify';
-import { LIMITS } from './limits';
+import { LIMITS, newBudget, type Budget } from './limits';
 import { extractOoxml } from './ooxml';
 import { extractPdf } from './pdf';
-import type { Extraction, FileInspection } from './types';
+import type { Extraction, FileFinding, FileInspection } from './types';
 
-const rank: Record<Decision, number> = { ALLOW: 0, WARN: 1, REDACT: 2, BLOCK: 3 };
 // PDF extraction breaks lines inside values ("123-45-\n6789"); scan a rejoined variant as well.
 const rejoined = (text: string) =>
   text.replace(/([-/._@:])\n/g, '$1').replace(/\n(?=[-/._@])/g, '');
@@ -20,16 +19,16 @@ const contains = (hay: Uint8Array, needle: Uint8Array) => {
   return false;
 };
 
-async function extract(bytes: Uint8Array): Promise<Extraction> {
+async function extract(bytes: Uint8Array, budget: Budget): Promise<Extraction> {
   switch (identify(bytes)) {
     case 'empty':
       return { format: 'text', text: '', complete: true };
     case 'text':
       return { format: 'text', text: decodeText(bytes)!, complete: true };
     case 'pdf':
-      return extractPdf(bytes);
+      return extractPdf(bytes, budget);
     case 'zip':
-      return extractOoxml(bytes);
+      return extractOoxml(bytes, budget);
     case 'cfb': // Office encryption wraps OOXML in a CFB container with an "EncryptedPackage" stream
       return {
         format: 'office',
@@ -44,15 +43,37 @@ async function extract(bytes: Uint8Array): Promise<Extraction> {
   }
 }
 
-const within = <T>(work: Promise<T>, fallback: T) =>
-  Promise.race([
-    work,
-    new Promise<T>((done) => setTimeout(() => done(fallback), LIMITS.timeoutMs)),
-  ]);
+/**
+ * Run the extraction under the budget. On timeout the budget is cancelled and its abort hook runs
+ * (pdf.js parsing is destroyed; OOXML stops before the next part). A late result is discarded.
+ * ponytail: one synchronous step (inflating a single zip entry, one pdf.js call) cannot be
+ * interrupted from the same thread; it is bounded by the size limits, not by this timer. A hard
+ * kill needs parsing in a worker inside an offscreen document.
+ */
+async function bounded(bytes: Uint8Array, timeoutMs: number): Promise<Extraction> {
+  const budget = newBudget(timeoutMs);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      extract(bytes, budget).catch((): Extraction => ({ reason: 'error' })),
+      new Promise<Extraction>((done) => {
+        timer = setTimeout(() => {
+          budget.cancelled = true;
+          budget.abort?.();
+          done({ reason: 'timeout' });
+        }, timeoutMs);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+    budget.cancelled = true; // nothing started by this inspection keeps running after it settles
+  }
+}
 
 export async function inspectFile(
   original: File,
   terms: readonly string[],
+  timeoutMs: number = LIMITS.timeoutMs,
 ): Promise<FileInspection> {
   const base = {
     name: original.name,
@@ -74,67 +95,89 @@ export async function inspectFile(
     type: original.type,
     lastModified: original.lastModified,
   });
-  const ex = await within(
-    extract(bytes).catch((): Extraction => ({ reason: 'error' })),
-    { reason: 'timeout' },
-  );
+  const ex = await bounded(bytes, timeoutMs);
   const format = ex.format ?? base.format;
   if (ex.text === undefined)
     return { ...base, file, format, status: 'unscannable', reason: ex.reason ?? 'error' };
   if (ex.text.length + (ex.extra?.length ?? 0) > LIMITS.maxExtractedChars)
     return { ...base, file, format, status: 'unscannable', reason: 'too_large' };
-  const scan = assessFile(ex.text, terms);
-  const others = [assessFile(rejoined(ex.text), terms)];
-  if (ex.extra) others.push(assessFile(ex.extra, terms), assessFile(rejoined(ex.extra), terms));
-  if (scan.reason || others.some((r) => r.reason))
-    return { ...base, file, format, status: 'error', reason: 'error' };
-  // The strongest decision wins; findings shown are from the scan that produced it.
-  const strongest = others.reduce((a, b) => (rank[b.decision] > rank[a.decision] ? b : a), scan);
+  // Every pass contributes: readable text, its line-rejoined variant, hidden content, and the
+  // file name (the site receives the name too). Occurrences in the readable text are all kept;
+  // other passes add only values not already seen, so one value is not counted several times.
+  const passes: [FileFinding['origin'], string][] = [
+    ['text', ex.text],
+    ['joined', rejoined(ex.text)],
+  ];
+  if (ex.extra) passes.push(['hidden', ex.extra], ['joined', rejoined(ex.extra)]);
+  const findings: FileFinding[] = [];
+  const seen = new Set<string>();
+  for (const [origin, source] of passes) {
+    const scan = assessFile(source, terms);
+    if (scan.reason) return { ...base, file, format, status: 'error', reason: 'error' };
+    const fresh = new Set<string>();
+    for (const f of scan.findings) {
+      const key = `${f.type}:${source.slice(f.start, f.end).replace(/\s+/g, '')}`;
+      if (origin !== 'text' && (seen.has(key) || fresh.has(key))) continue;
+      fresh.add(key);
+      findings.push({ ...f, origin });
+    }
+    for (const key of fresh) seen.add(key);
+  }
+  const named = assessDemo(original.name, terms);
+  if (named.reason) return { ...base, file, format, status: 'error', reason: 'error' };
+  for (const f of named.findings) findings.push({ ...f, origin: 'name' });
+  const decision = decide(findings);
   return {
     name: original.name,
     file,
     format,
-    status:
-      strongest.decision === 'BLOCK'
-        ? 'blocked'
-        : strongest.decision === 'WARN'
-          ? 'warning'
-          : 'clean',
+    status: decision === 'BLOCK' ? 'blocked' : decision === 'WARN' ? 'warning' : 'clean',
     scanComplete: ex.complete === true,
-    findings: strongest.findings,
+    findings,
     reason: ex.reason,
     text: ex.text,
   };
 }
 
+/** A name with its findings replaced; the extension is kept unless a finding reaches into it. */
+function safeName(name: string, findings: SensitiveFinding[]): { stem: string; ext: string } {
+  const dot = name.lastIndexOf('.');
+  const keep =
+    dot > 0 && /^\.[A-Za-z0-9]{1,8}$/.test(name.slice(dot)) && !findings.some((f) => f.end > dot);
+  return keep
+    ? { stem: redact(name.slice(0, dot), findings), ext: name.slice(dot) }
+    : { stem: redact(name, findings), ext: '' };
+}
+
 /**
- * A new file built only from the inspected text with every finding replaced. Returns null unless
- * the result re-scans with zero findings and contains none of the original values.
+ * A replacement the site may receive instead of the original. Either the same inspected bytes
+ * under a safe name (when only the file name was sensitive and the whole file was inspected), or a
+ * new file built only from the inspected text with every finding replaced. Returns null unless the
+ * result (name and content) re-scans with zero findings and contains none of the original values.
  */
 export function sanitizedCopy(item: FileInspection, terms: readonly string[]): File | null {
   if (item.text === undefined || item.status === 'error') return null;
   const scan = assessFile(item.text, terms);
-  if (scan.reason) return null;
-  const body = redact(item.text, scan.findings);
-  const nameFindings = assessDemo(item.name, terms).findings;
-  const safeName = nameFindings.length ? redact(item.name, nameFindings) : item.name;
-  const dot = safeName.lastIndexOf('.');
-  const stem = dot > 0 ? safeName.slice(0, dot) : safeName;
+  const named = assessDemo(item.name, terms);
+  if (scan.reason || named.reason) return null;
+  const { stem, ext } = safeName(item.name, named.findings);
   const plain = item.format === 'text';
+  const renameOnly = item.scanComplete && item.findings.every((f) => f.origin === 'name');
+  if (renameOnly && !named.findings.length) return null; // clean and complete: nothing to replace
+  const name = renameOnly
+    ? `${stem}${ext}`
+    : `${stem}.boundry-redacted${plain ? ext || '.txt' : '.md'}`;
+  if (assessDemo(name, terms).findings.length) return null;
+  if (renameOnly) return new File([item.file], name, { type: item.file.type });
+  const body = redact(item.text, scan.findings);
   const output = plain
     ? body
-    : `<!-- Sanitized text version of "${safeName}", created locally by Boundry. Layout, images and embedded objects were removed; sensitive values were replaced with [REDACTED_...] placeholders. -->\n\n${body}\n`;
+    : `<!-- Sanitized text version of "${stem}${ext}", created locally by Boundry. Layout, images and embedded objects were removed; sensitive values were replaced with [REDACTED_...] placeholders. -->\n\n${body}\n`;
   const verify = [assessFile(output, terms), assessFile(rejoined(output), terms)];
   if (verify.some((r) => r.reason || r.findings.length)) return null;
   for (const f of scan.findings) {
     const value = (item.text.slice(f.start, f.end) || '').trim();
     if (value.length >= 4 && output.includes(value)) return null;
   }
-  return new File(
-    [output],
-    `${stem}.boundry-redacted${plain && dot > 0 ? safeName.slice(dot) : '.md'}`,
-    {
-      type: plain ? 'text/plain' : 'text/markdown',
-    },
-  );
+  return new File([output], name, { type: plain ? 'text/plain' : 'text/markdown' });
 }

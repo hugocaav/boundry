@@ -18,6 +18,8 @@ export interface GateDeps {
     actions: { cancel(): void; sanitize?(): void; attachAnyway?(): void },
   ): void;
   report(event: ActivityEvent, findings: SensitiveFinding[]): void;
+  /** Called immediately before approved files are handed to the page, and right after. */
+  delivering(): void;
   delivered(): void;
 }
 
@@ -73,6 +75,7 @@ export function createAttachmentGate(deps: GateDeps) {
         !(target instanceof Node && !target.isConnected) &&
         deps.active();
       if (current && files.length) {
+        deps.delivering();
         deliver(files);
         deps.delivered();
       }
@@ -108,9 +111,10 @@ export function createAttachmentGate(deps: GateDeps) {
           const copy = sanitizedCopy(i, deps.terms());
           if (copy) i.sanitized = copy;
         }
-        if (i.status === 'blocked' || i.status === 'unscannable' || i.status === 'error')
-          deps.report('fileBlocked', i.findings);
-        else if (i.status === 'warning') deps.report('warned', i.findings);
+        // One count per file: its original was withheld (blocked, uninspectable or only partly
+        // inspected), or it is complete with review-level findings awaiting the user's choice.
+        if (i.status === 'warning' && i.scanComplete) deps.report('warned', i.findings);
+        else if (!(i.status === 'clean' && i.scanComplete)) deps.report('fileBlocked', i.findings);
       }
       const original = (i: ReviewItem) => i.status === 'clean' && i.scanComplete;
       const sanitize = items.some((i) => i.sanitized)

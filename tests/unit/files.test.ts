@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { strToU8, zipSync } from 'fflate';
 import { identify } from '../../src/files/identify';
 import { inspectFile, sanitizedCopy } from '../../src/files/inspect';
+import { newBudget } from '../../src/files/limits';
 import { extractOoxml } from '../../src/files/ooxml';
-import { hasRevisions, isGarbled } from '../../src/files/pdf';
+import { collect, hasRevisions, isGarbled } from '../../src/files/pdf';
 import {
   DEMO_LINES,
   DEMO_SECRETS,
@@ -240,24 +241,24 @@ describe('Word, Excel, PowerPoint', () => {
 });
 
 describe('archives and resource limits', () => {
-  it('a zip bomb is rejected from its declared size before inflating', () => {
+  it('a zip bomb is rejected from its declared size before inflating', async () => {
     const bomb = zipSync({
       '[Content_Types].xml': strToU8('<Types/>'),
       'word/document.xml': new Uint8Array(60_000_000),
     });
     expect(bomb.length).toBeLessThan(200_000);
-    expect(extractOoxml(bomb)).toEqual({ reason: 'too_large' });
+    expect(await extractOoxml(bomb, newBudget())).toEqual({ reason: 'too_large' });
   });
-  it('path traversal entries are rejected', () => {
-    expect(extractOoxml(zipSync({ '../evil.xml': strToU8('<x/>') }))).toEqual({
+  it('path traversal entries are rejected', async () => {
+    expect(await extractOoxml(zipSync({ '../evil.xml': strToU8('<x/>') }), newBudget())).toEqual({
       reason: 'malformed',
     });
   });
-  it('too many entries are rejected', () => {
+  it('too many entries are rejected', async () => {
     const many = Object.fromEntries(
       Array.from({ length: 2_001 }, (_, i) => [`p/${i}.xml`, strToU8('<x/>')]),
     );
-    expect(extractOoxml(zipSync(many))).toEqual({ reason: 'too_large' });
+    expect(await extractOoxml(zipSync(many), newBudget())).toEqual({ reason: 'too_large' });
   });
   it('a plain zip archive and a malformed zip are unscannable', async () => {
     expect(await inspectFile(file(zipSync({ 'a.txt': strToU8('hi') }), 'a.zip'), [])).toMatchObject(
@@ -425,5 +426,91 @@ describe('hidden content (security review)', () => {
       [],
     );
     expect(r).toMatchObject({ status: 'clean', scanComplete: true });
+  });
+});
+
+// Second automated security review: nothing may look "completely inspected" after a cap, a parser
+// error or content the scanner skipped.
+describe('fail-closed inspection (second security review)', () => {
+  it('capped value collection is reported as truncated', () => {
+    let deep: unknown = 'SSN 123-45-6789';
+    for (let i = 0; i < 12; i++) deep = [deep];
+    expect(collect(deep, { out: [], truncated: false }).truncated).toBe(true);
+    const many = Array.from({ length: 50_001 }, (_, i) => `v${i}`);
+    expect(collect(many, { out: [], truncated: false }).truncated).toBe(true);
+    expect(
+      collect([['a', { str: 'b' }], new Map([['k', 'c']]), 3, null], { out: [], truncated: false }),
+    ).toEqual({
+      out: ['a', 'b', 'c'],
+      truncated: false,
+    });
+  });
+  const latin = (s: string) => Uint8Array.from(s, (c) => c.charCodeAt(0) & 0xff);
+  const base = new TextDecoder('latin1').decode(makePdf({ pages: [['x']] }));
+  it.each([
+    ['a single save', base, false],
+    [
+      'a removed %%EOF but two startxref',
+      base.replace('%%EOF', '') + 'xref\ntrailer\n<<>>\nstartxref\n0\n%%EOF\n',
+      true,
+    ],
+    ['a /Prev back-pointer', base.replace('trailer\n<<', 'trailer\n<< /Prev 9'), true],
+  ])('revision detection: %s', (_n, pdf, revised) =>
+    expect(hasRevisions(latin(pdf))).toBe(revised),
+  );
+  it('the linearized exception only holds while /L equals the file length', () => {
+    const lin = (L: number) =>
+      `%PDF-1.7\n%\xe2\xe3\n1 0 obj\n<< /Linearized 1 /L ${L} /O 3 /E 1 /N 1 /T 1 >>\nendobj\nstartxref\n0\n%%EOF\nstartxref\n0\n%%EOF\n`;
+    let n = 0;
+    while (lin(n).length !== n) n = lin(n).length; // fixed point: /L equals the real length
+    expect(hasRevisions(latin(lin(n)))).toBe(false);
+    expect(hasRevisions(latin(lin(n) + 'startxref\n0\n%%EOF\n'))).toBe(true); // appended update
+    expect(hasRevisions(latin(lin(n + 5)))).toBe(true); // /L does not match
+  });
+  it('an XMP packet pdf.js cannot parse is still scanned from the bytes', async () => {
+    const r = await inspectFile(
+      file(makePdf({ pages: [['Public']], xmp: '<x:xmpmeta>SSN 123-45-6789 <unclosed' }), 'x.pdf'),
+      [],
+    );
+    expect(r.status).toBe('blocked');
+  });
+  it('a /Metadata stream that is not XML is still scanned as raw text', async () => {
+    const r = await inspectFile(
+      file(makePdf({ pages: [['Public']], xmp: 'not xml, SSN 123-45-6789' }), 'm.pdf'),
+      [],
+    );
+    expect(r.status).toBe('blocked');
+  });
+  it('a compressed metadata stream pdf.js cannot read makes the original undeliverable', async () => {
+    const pdf = new TextDecoder('latin1')
+      .decode(makePdf({ pages: [['Public']], xmp: 'zzzz not deflate data' }))
+      .replace('/Subtype /XML', '/Subtype /XML /Filter /FlateDecode');
+    const r = await inspectFile(
+      file(
+        Uint8Array.from(pdf, (c) => c.charCodeAt(0) & 0xff),
+        'c.pdf',
+      ),
+      [],
+    );
+    expect(r.scanComplete).toBe(false);
+  });
+  it('processing-instruction content is scanned', async () => {
+    const r = await inspectFile(
+      file(makeDocx({ body: para('Hi') + '<?mso-note SSN 123-45-6789?>' }), 'pi.docx'),
+      [],
+    );
+    expect(r.status).not.toBe('clean');
+  });
+  it('a quoted ">" does not end a tag early', async () => {
+    const body = para('Logo') + '<wp:docPr id="1" descr="a > b" name="SSN 123-45-6789"/>';
+    expect((await inspectFile(file(makeDocx({ body }), 'q.docx'), [])).status).toBe('blocked');
+  });
+  it('a part with a DTD is not considered fully inspected', async () => {
+    const dtd = strToU8('<?xml version="1.0"?><!DOCTYPE s [<!ENTITY e "x">]><s>&e;</s>');
+    const r = await inspectFile(
+      file(makeDocx({ body: para('Hi'), extra: { 'word/settings.xml': dtd } }), 'd.docx'),
+      [],
+    );
+    expect(r).toMatchObject({ scanComplete: false });
   });
 });

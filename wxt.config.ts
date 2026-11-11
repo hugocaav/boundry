@@ -4,8 +4,8 @@ export default defineConfig({
   manifest: {
     name: 'Boundry',
     description:
-      'Local sensitive-data checks before prompts and text files reach ChatGPT, Claude, Gemini or Copilot.',
-    version: '0.4.2',
+      'Local sensitive-data checks before prompts and attached files reach ChatGPT, Claude, Gemini or Copilot.',
+    version: '0.4.4',
     permissions: ['storage', 'activeTab'],
     action: { default_title: 'Boundry' },
     web_accessible_resources: [
