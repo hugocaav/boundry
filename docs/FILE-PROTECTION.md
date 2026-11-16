@@ -1,4 +1,4 @@
-# File protection (Boundry 0.4.4)
+# File protection (Boundry 0.5.0)
 
 ## 1. The problem that was fixed
 
@@ -15,21 +15,21 @@ Up to 0.3.3, only text files were inspected. Any batch containing a PDF, DOCX, i
 
 How it is enforced (`src/files/gate.ts`):
 
-1. **Quarantine before the page.** The content script registers capture listeners on `window` at `document_start`, before any page script. For `input`/`change` on `<input type=file>`, `drop` and `paste` events carrying files, Boundry calls `preventDefault()` + `stopImmediatePropagation()`, copies the `File` list, and **clears the input immediately** (`input.value = ''`). The original is never left readable in the input while it is inspected. The `change` that follows a quarantined `input` is also stopped.
-2. **Inspect a byte snapshot.** Each file is read once into memory. Delivery uses a new `File` built from exactly those bytes, so a file changed on disk after inspection cannot be swapped in (no time-of-check/time-of-use gap).
-3. **Deliver only approved bytes.** Approved files are re-delivered by re-dispatching the same kind of event (input `files` set from a `DataTransfer`, then `input`+`change`; or a new `drop`/`paste` with a `DataTransfer`). Boundry marks its own replays so they are not re-inspected. Delivered sets are only: clean and completely inspected originals; review-only originals the user approved ("Attach anyway"); or verified sanitized copies.
-4. **Bound to the attempt.** Delivery happens only if the attempt is still current: same URL, target element still connected, protection still on, no newer attempt. Navigation, cancel, settings change, extension teardown or closing the dialog deliver nothing. A second attempt during a review is refused ("Finish the current file review first").
-5. **Fail closed.** Unknown types, images, archives, encrypted/legacy Office files, malformed or oversized files, parser errors and timeouts are **unscannable** and never delivered. A failed sanitized copy is never replaced by the original.
+1. **Quarantine before the page.** The content script registers capture listeners on `window` at `document_start`, before any page script. For `input`/`change` on `<input type=file>`, `drop` and `paste` events carrying files, Boundry calls `preventDefault()` + `stopImmediatePropagation()`, copies the `File` list, and **clears the input immediately** (`input.value = ''`). The `change` that follows a quarantined `input` is also stopped.
+2. **Inspect a byte snapshot.** Each file is read once into memory. Delivery uses a new `File` built from exactly those bytes, and every copy is built from those same bytes (no time-of-check/time-of-use gap). The original is never modified.
+3. **Deliver only approved bytes.** Approved files are re-delivered by re-dispatching the same kind of event. Delivered sets are only: clean and completely inspected originals; review-only originals the user approved ("Attach anyway"); verified same-format copies; and, only through their own explicitly labelled action, text-only copies.
+4. **Bound to the attempt.** Delivery happens only if the attempt is still current: same URL, target still connected, protection still on, no newer attempt. Navigation, cancel, settings change, teardown or closing the dialog deliver nothing, and cancel the attempt's isolated copy jobs (their worker is terminated).
+5. **Fail closed.** Unknown types, images, archives, encrypted/legacy Office files, malformed or oversized files, parser errors and timeouts are **unscannable** and never delivered. A copy that cannot be built or verified is never replaced by the original.
 
 **Residual risks (not covered; never advertised as covered):**
 
-- Uploads that do not go through these DOM events: the File System Access API (`showOpenFilePicker`), cloud-drive pickers (Google Drive/OneDrive integrations), native apps, direct API calls, or file inputs inside cross-origin iframes the content script does not run in.
-- A page script that registered capture listeners before `document_start` (not possible for normal page scripts) or that reads files through other privileged channels.
+- Uploads that do not go through these DOM events: the File System Access API (`showOpenFilePicker`), cloud-drive pickers, native apps, direct API calls, or file inputs inside cross-origin iframes the content script does not run in.
+- A page script that registered capture listeners before `document_start` (not possible for normal page scripts).
 - After the extension is updated or reloaded, already-open tabs lose protection until they are reloaded (the badge disappears).
 - When protection is switched off, files pass through unchanged (by design).
-- Attachments that appear without passing through the gate (e.g. a cloud picker) have already reached the site. Boundry then blocks the recognized Send path and explains why (section "Attachment approval"), but it cannot recall the file.
-- While a delivery's indicators are still appearing (until their count has been stable for 1.5 s), an attachment added through another channel in that same moment would be attributed to the delivery.
-- A timeout cancels inspection between steps (per PDF page, per zip entry). One synchronous step (inflating a single entry of up to 50 MB, one pdf.js call) cannot be interrupted from the page thread; it is bounded by the size limits. A hard kill needs parsing in a worker inside an offscreen document (roadmap).
+- Attachments that appear without passing through the gate (e.g. a cloud picker) have already reached the site. Boundry blocks the recognized Send path and explains why (section "Attachment approval"), but it cannot recall the file.
+- A file added through another channel **with exactly the same name** as a delivered file, while that delivery's own indicator has not appeared yet, takes the delivered file's slot. Indicators are identified by name; a site that shows truncated or no names gets every Send with attachments blocked (identity cannot be established).
+- **Inspection** of the original still runs on the page's thread: a timeout cancels it between steps, and a single synchronous step is bounded by the size limits, not by a timer. **Copies** are different: they are built and verified in a worker that is terminated on timeout (section "Isolation").
 
 ## 3. Architecture
 
@@ -37,93 +37,169 @@ How it is enforced (`src/files/gate.ts`):
 src/files/
   limits.ts     resource limits (file size, extracted text, PDF pages, zip entries/sizes/ratio, time)
   identify.ts   type from bytes: PDF, ZIP, CFB (legacy/encrypted Office), images, RTF, strict UTF-8/16 text
-  pdf.ts        pdf.js 6.4.299 in-process (no worker file, no network, eval disabled by default in v6)
-  ooxml.ts      fflate 0.8.3 unzip with pre-inflate limits; DOCX/XLSX/PPTX text extraction
-  inspect.ts    FileInspection (status + scanComplete + findings), sanitized copy + verification
+  zip.ts        strict ZIP reader: central directory only, actual inflated sizes counted, CRC checked
+  xml.ts        lossless XML tokenizer and well-formedness check (names, attributes, entities, namespaces)
+  opc.ts        Office package model: content types, relationships, targets, strict reading and writing
+  pdf.ts        pdf.js 6.4.299 in-process inspection (no worker file, no network)
+  ooxml.ts      DOCX/XLSX/PPTX text extraction for inspection
+  inspect.ts    FileInspection; text formats told apart by content (CSV, JSON, JSON Lines, text)
+  copy.ts       the shared copy contract: formats, MIME types, fidelity, changes, limits
+  textmap.ts    logical text over many pieces (runs, cells, glyphs) and the edits findings imply
+  office.ts     same-format DOCX/XLSX/PPTX copies (policies per format)
+  structured.ts same-format CSV/JSON/JSON Lines/text copies
+  pdf-text.ts   PDF content streams, fonts and glyph positions (the supported subset)
+  pdf-copy.ts   layout-preserving PDF redaction (@cantoo/pdf-lib 2.11.1, MIT)
+  native.ts     build → independent check → complete re-inspection of the exact output bytes
+  isolate.ts    runs native.ts in the offscreen document's worker; timeout and cancellation
   gate.ts       quarantine, attempt state, review actions, delivery
-  types.ts      FileInspection, FileReason, Extraction
-src/protection.ts  wires the gate to dialogs, notices and activity counts
-src/ui/dialog.ts   per-file lines, "Attach sanitized copy", file-specific titles (EN/ES)
+entrypoints/offscreen/  offscreen document hosting one terminable Worker per copy job
+entrypoints/sanitizer.ts  the worker: inspect snapshot, build copy, verify
+src/protection.ts  dialogs, notices, activity counts, attachment approval by identity
 ```
 
-Detection is the existing engine (`assessFile` over windows of 100,000 characters with overlap), with the same policy table: SSN, token, password, private key and card **BLOCK**; email, phone and company terms **WARN**. One addition: `credential`, `secret`, `credencial` and `secreto` are now recognised as labels for assigned secrets. Without them, the required demo value `Test Credential: BOUNDRY_TEST_TOKEN_DEMO123456` was not detected.
+Detection is unchanged in policy: SSN, token, password, private key and card **BLOCK**; email, phone and company terms **WARN**.
 
 ### Attachment lifecycle
 
 ```
 event with files ─► QUARANTINED (event stopped, input cleared)
-   └─► read bytes ─► IDENTIFY (magic bytes) ─► EXTRACT ─► SCAN ─► DECISION
-         clean + complete ───────────────► deliver in-memory original ─► "File scanned. No sensitive information detected."
-         review-only + complete ─────────► dialog: Cancel · Attach sanitized copy · Attach anyway
-         BLOCK finding / partial inspection ► dialog: Cancel · Attach sanitized copy
-         unscannable / error ─────────────► dialog: Cancel (original never delivered)
+   └─► read bytes ─► IDENTIFY (magic bytes, content validation) ─► EXTRACT ─► SCAN ─► DECISION
+         clean + complete ───────────────► deliver in-memory original
+         otherwise ──────────────────────► same-format copy (isolated worker) ─► verified, or a stated limit
+                                            └─► no copy: text-only rendition (offered separately)
+         dialog, one line per file: what attaches (format, layout/structure kept, changes) or why not
+           Cancel · Attach sanitized copy (clean originals + same-format copies; others left out)
+                  · Attach text-only copy / Attach, using text-only copies where needed
+                  · Attach anyway (only if every finding is review-level and inspection complete)
    (navigation, cancel, newer attempt, settings change, teardown ─► nothing delivered)
 ```
 
-`scanComplete` is false when anything the site could read was not inspected: PDF pages that paint images (scans, logos), PDF file attachments, XFA forms, OOXML media, embedded objects and macros. Such originals are **never** delivered, even with no findings. Only a sanitized text copy can be attached.
+`scanComplete` is false when anything the site could read was not inspected (PDF images, attachments or scripts, OOXML media, embedded objects, macros, printer settings, thumbnails, ill-formed XML). Such originals are **never** delivered. A same-format copy may still be possible when what was not inspected is removed from it (section 4); the copy's own re-inspection must then be complete. The two are kept apart: an original stays "partly inspected" even when its copy is verified complete.
 
-### Extraction
+### Extraction (inspection of the original)
 
-- **PDF:** every page via `getTextContent` (line breaks kept), plus annotation contents, form-field values, link URLs and document properties. Image operators mark the page as uninspectable. A document with no readable text is unscannable (`no_text`); encrypted (`PasswordException`) and malformed files are unscannable. Limits are 300 pages and 25 MB, and the page is given back to the browser between pages. A second scan of a variant with line breaks rejoined catches values split across PDF lines.
-- **DOCX/XLSX/PPTX:** the zip central directory is checked **before** inflating: at most 2,000 entries, 50 MB per entry, 150 MB total, and compression ratio ≤ 100 for entries over 1 MB. Path traversal is rejected. Every `.xml` part is scanned (body, headers, footers, footnotes, endnotes, comments, glossary, custom XML, slides, notes, sheets, shared strings, document properties), plus external hyperlink targets from `.rels` parts. Runs are concatenated, so values split across formatting runs are found. Paragraph, table-row and cell boundaries are kept. Tracked deletions (`w:delText`) and field codes are scanned. Excel numeric cells (`<v>`) are scanned. Non-XML entries (media, embedded objects, `vbaProject.bin`) mark the file as partial. Macros are never executed (nothing is executed).
-- **Hidden content (0.4.2, from an automated security review):** besides the readable rendition, every inspected OOXML part is scanned in full: all character data, CDATA, XML comments and **every attribute value** (image alt text, field instructions, elements outside the known text tags, relationship targets in any attribute order or quote style). For PDF, all Info keys (including custom properties), the XMP packet, outline titles, every form field (including multi-value and widget-less fields) and document scripts are scanned. PDFs with JavaScript or earlier revisions (incremental updates beyond a single or linearized save) are marked partial, so the original is never delivered. These extra findings count toward the decision but are never copied into a sanitized file. The regression tests in `tests/unit/files.test.ts` ("hidden content") fail on 0.4.1.
-- **Fail-closed parsing (0.4.3, second automated review):** a PDF is partial whenever a metadata/outline/field/script call fails, a value collection hits its depth or count cap, or a metadata stream cannot be read. pdf.js returns an empty string for metadata it cannot parse, so uncompressed metadata streams are also scanned straight from the bytes. Revisions are detected from the cross-reference structure (more than one `startxref`/`%%EOF`, or any `/Prev`); the linearized exception applies only while its `/L` equals the real file length, so an appended update cannot reuse it. OOXML scanning also covers processing-instruction and declaration content, reads tags quote-aware (a `>` inside a value does not end the tag), and treats any part with a DTD/entity declaration as partial.
-- **Text:** strict UTF-8 (optional BOM) or UTF-16 with BOM. NUL bytes or invalid UTF-8 mean binary, which is unscannable.
+- **PDF:** every page via `getTextContent`, annotation contents, form values, link URLs, outline titles; document properties, the XMP packet, every form field and scripts as hidden content. Image operators make the page partial. Revisions (incremental updates) make the file partial.
+- **DOCX/XLSX/PPTX:** read through the strict ZIP reader: at most 2,000 entries, 50 MB per entry and 150 MB in total, **counted on the actual inflated output** (an entry that inflates past its declared size, short of it, or to another CRC is rejected while inflating), ratio ≤ 100 for entries over 1 MB, no encryption, ZIP64, traversal, case-insensitive duplicate names, overlapping entries or local/central disagreement. Every XML part (also `.vml`) is decoded (UTF-8, UTF-16 LE/BE; an explicit byte order must match the bytes) and checked for well-formedness; an ill-formed part or one with a DTD leaves the file partial. Document properties, custom XML, link targets and shared strings are scanned as hidden content, so a value is counted once. Word's `o:gfxdata` legacy drawing copy is unzipped and its XML scanned.
+- **Text:** strict UTF-8 (optional BOM) or UTF-16 with BOM. CSV/TSV is recognised by name or type **and** a strict, rectangular parse (≥ 2 columns); JSON by content; JSON Lines by name and every line being valid JSON.
 
-### Attachment approval (0.4.4)
+### Attachment approval (0.5.0: by identity)
 
-A delivery by the gate approves the attachment indicators it produces, for that composer, route and settings revision. Indicators already present and not covered by an approval stay unapproved. The approved count follows the indicators until they have been stable for 1.5 s, then it is fixed and can only go down (removals). Send is allowed with attachments only while every indicator is covered. An indicator added without a delivery, a removed-and-replaced attachment, navigation, a different composer or a settings change all remove the approval: the recognized Send path is blocked with "An attachment here was not checked by Boundry…" until the attachments are removed and attached again from the device.
+The 0.4.4 approval followed indicator **counts** in a timing window, so an attachment added during that window, or one swapped for an approved one in a single update, was approved; a Send button Boundry could not single out skipped the attachment check. All three were reproduced on 0.4.4 (`tests/e2e/identity.spec.ts`) and are fixed:
 
-### Encodings, names and merged findings (0.4.4)
+- A gate delivery records which indicators already existed and one **slot per delivered file name**.
+- At Send, every top-level attachment indicator must have appeared after a delivery and **name** a file of it (whole name, not part of a longer one); it then takes that file's slot. A slot whose indicator disappears is spent. Inner indicators (remove buttons) belong to their chip.
+- Any other indicator (cloud pick, a same-count swap, a renamed or unnamed chip, a duplicate of a delivered name beyond its slot) blocks the recognized Send path, including a Send-like control Boundry could not single out, with "An attachment here was not checked by Boundry…". Navigation, a different composer or a settings change drop every approval.
 
-- OOXML parts are decoded as UTF-8 (optional BOM) or UTF-16 LE/BE (BOM or recognisable start). Invalid bytes, an encoding declaration that disagrees with the bytes, or any other encoding make that part unreadable and the file partial: the original is never delivered. Two zip entries with the same name are rejected as malformed.
-- The file name is scanned with the same policy as the content, in the first decision. When the name is the only finding and the file was completely inspected, the copy offered is the **same bytes under a redacted name**; otherwise the rebuilt copy also gets a safe name.
-- Findings from the readable text, its line-rejoined variant, hidden content and the file name are all kept, each tagged with its origin. A value already found in the readable text is not counted again by another pass. Origins are never used as offsets into the body text.
+## 4. Same-format copies
 
-### Sanitized copies (`sanitizedCopy`)
+"Attach sanitized copy" attaches a **new file of the same format** with detected values replaced (or, in PDF, removed). It is built from the exact inspected bytes, never by renaming another format. A **text-only copy** (Markdown, or `.txt` for JSON) exists only as a separate, labelled action for files that have no same-format copy; the review line names it and says why there is no same-format copy.
 
-Built **only from the inspected text**, never from original bytes. Text files keep their format (`people.boundry-redacted.csv`). Documents become Markdown (`customer-report.boundry-redacted.md`) with a header stating that layout, images and embedded objects were removed. The copy is rejected (and the original is not delivered either) unless:
+### Verification of every copy (before delivery)
 
-1. a full re-scan of the output finds **zero** findings, including the line-rejoined variant;
-2. none of the original detected values appears anywhere in the output;
-3. a sensitive file name is itself redacted.
+1. **Structure:** the output is read back with the same strict readers (ZIP + XML + package relationships and content types; PDF: one revision, same page count; CSV/JSON: it parses). Office copies may hold no part that cannot be inspected.
+2. **Independent value check** (not the detector): no replaced value, and no value the original's inspection reported, may appear in any decoded representation: raw and decoded XML, attributes, all character data run together (Office); decoded streams, every string object and the page text read again from the new content streams (PDF); parsed values (CSV, JSON). Whitespace and case are ignored. Compressed bytes are never searched.
+3. **Re-inspection** of the exact bytes, under the delivered name and MIME type, must identify the same format, be **complete**, and have **zero** findings.
+4. The output may not exceed max(2 × input, input + 2 MB).
 
-## 4. File support matrix
+### Isolation
 
-Legend: VERIFIED = automated tests on the real built extension (modeled pages) and/or unit tests with real parsers; PARTIAL = works with stated gaps; UNSUPPORTED = deliberately blocked; UNTESTED = no evidence.
+Copies are built and verified in a dedicated Worker inside the extension's offscreen document (MV3 `offscreen` permission, reason `WORKERS`), never on the AI site's page thread. Each job has its own worker; it is **terminated** after 60 s or when its attempt is cancelled (settings change, teardown), so a stuck transformation cannot hang the page. If the isolated sanitizer is unavailable, no copy is offered (`isolation`).
 
-| Format                                                                     | Detection (by bytes)                 | Content extraction                                                                                          | Sensitive scan       | Sanitized output                | Secure delivery (modeled sites)                            | Blocked when unsupported | Live providers |
-| -------------------------------------------------------------------------- | ------------------------------------ | ----------------------------------------------------------------------------------------------------------- | -------------------- | ------------------------------- | ---------------------------------------------------------- | ------------------------ | -------------- |
-| PDF (text layer)                                                           | VERIFIED                             | VERIFIED (text, annotations, form values, links, properties)                                                | VERIFIED             | VERIFIED (.md)                  | VERIFIED                                                   | —                        | UNTESTED       |
-| PDF with images                                                            | VERIFIED                             | PARTIAL (images not OCR'd → original never delivered)                                                       | VERIFIED (text only) | VERIFIED (.md)                  | VERIFIED                                                   | VERIFIED (original)      | UNTESTED       |
-| PDF scanned / image-only                                                   | VERIFIED                             | UNSUPPORTED (no OCR)                                                                                        | —                    | —                               | —                                                          | VERIFIED                 | UNTESTED       |
-| PDF encrypted / malformed                                                  | VERIFIED                             | UNSUPPORTED                                                                                                 | —                    | —                               | —                                                          | VERIFIED                 | UNTESTED       |
-| PDF with embedded files                                                    | VERIFIED                             | PARTIAL (attachments not opened)                                                                            | VERIFIED (text)      | VERIFIED                        | VERIFIED                                                   | VERIFIED (original)      | UNTESTED       |
-| DOCX                                                                       | VERIFIED                             | VERIFIED (all XML parts, split runs, tables, headers/footers, comments, tracked changes, properties, links) | VERIFIED             | VERIFIED (.md)                  | VERIFIED                                                   | —                        | UNTESTED       |
-| DOCX with images/objects/macros                                            | VERIFIED                             | PARTIAL (non-XML parts not inspected)                                                                       | VERIFIED (text)      | VERIFIED                        | VERIFIED                                                   | VERIFIED (original)      | UNTESTED       |
-| XLSX                                                                       | VERIFIED                             | VERIFIED (shared strings, numeric cells, all parts)                                                         | VERIFIED             | PARTIAL (unit-tested only, .md) | PARTIAL (path shared with DOCX, no dedicated browser test) | —                        | UNTESTED       |
-| PPTX                                                                       | VERIFIED                             | VERIFIED (slides, notes, comments)                                                                          | VERIFIED             | PARTIAL (unit-tested only)      | PARTIAL                                                    | —                        | UNTESTED       |
-| Encrypted OOXML, .doc/.xls/.ppt                                            | VERIFIED                             | UNSUPPORTED                                                                                                 | —                    | —                               | —                                                          | VERIFIED                 | UNTESTED       |
-| TXT, CSV/TSV, JSON/JSONL, Markdown, XML, YAML, LOG, ENV, HTML, source code | VERIFIED (by content, not extension) | VERIFIED                                                                                                    | VERIFIED             | VERIFIED (same format)          | VERIFIED                                                   | —                        | UNTESTED       |
-| RTF                                                                        | VERIFIED                             | UNSUPPORTED                                                                                                 | —                    | —                               | —                                                          | VERIFIED (unit)          | UNTESTED       |
-| Images (PNG, JPEG, GIF, WEBP, BMP, TIFF)                                   | VERIFIED                             | UNSUPPORTED (no OCR)                                                                                        | —                    | —                               | —                                                          | VERIFIED                 | UNTESTED       |
-| ZIP and other archives                                                     | VERIFIED                             | UNSUPPORTED (blocked, not unpacked)                                                                         | —                    | —                               | —                                                          | VERIFIED (unit)          | UNTESTED       |
-| Zip bombs, path traversal, >2,000 entries                                  | VERIFIED                             | rejected before inflating                                                                                   | —                    | —                               | —                                                          | VERIFIED (unit)          | —              |
-| Executables, video, unknown binary                                         | VERIFIED (as binary)                 | UNSUPPORTED                                                                                                 | —                    | —                               | —                                                          | VERIFIED                 | UNTESTED       |
+### Package hardening (shared by all Office copies)
 
-Pathways (modeled pages, real extension): file picker **VERIFIED**, drag-and-drop **VERIFIED**, clipboard file paste **VERIFIED**, multiple files **VERIFIED**, cancel **VERIFIED**, repeated attempt during review **VERIFIED** (refused), navigation during inspection **VERIFIED** (nothing delivered), misleading extension **VERIFIED**. File System Access API and cloud pickers **UNSUPPORTED** (see residual risks).
+Lossless tokenization (tokens must concatenate back to the part); well-formedness (element/attribute names, unique attributes, quoted values, only predefined and numeric entities, legal characters, one root, balanced tags, every namespace prefix declared in scope); no DTD/ENTITY; content types for every part and no override for a missing part; relationship ids unique, internal targets present and inside the package. Structural identifiers (namespaces, relationship ids, cell references, part names) are never rewritten: a finding there refuses the copy. GUIDs are masked before the token heuristic (Office sensitivity-label property names), without hiding a random secret beside them.
 
-## 5. Test results
+### Word (`.docx`)
 
-`npm run verify`: **440 unit/integration tests passed, 88 browser tests passed, 0 failed, 0 skipped, 0 flaky** (0.4.4, 2026-11-11) (`docs/results/tests.json`). Real-provider file tests: **none run** (UNTESTED). Key evidence:
+As in 0.4.x (unchanged behavior): text nodes edited in place, split runs, tracked changes (both versions), tables, headers/footers, notes, comments, text boxes, hyperlinks (display text and target), fields, alt text; author/last-modified-by/company/manager removed, comment/revision authors anonymized, `o:gfxdata` and thumbnail dropped. Pictures, embedded objects, macros, signatures, templates: no Word copy. 0.5.0: a Word file whose only uninspected part is its thumbnail (Office's picture of page one) now gets a Word copy without it (the original stays partly inspected and is never delivered).
 
-- `tests/unit/files.test.ts` (65 tests): identification, MIME/extension spoofing, real pdf.js parsing of hand-built PDFs (multi-page, images, image-only, annotations, metadata, embedded files, encrypted, malformed, line-split values), DOCX/XLSX/PPTX extraction (split runs, tables, tracked deletions, headers/footers/comments, hyperlinks, properties, media, macros, Unicode), zip bombs, path traversal, entry limits, malformed zips, encrypted/legacy Office, oversize, images, UTF-16, empty/whitespace, 5,000 findings, sanitized-copy verification and naming, in-memory snapshot.
-- `tests/e2e/files.spec.ts` (13 tests): upload-on-select model, asserting **both** the page-handler boundary and the captured request bodies. Covers PDF, DOCX by drop, image by picker and paste, clean PDF (exact bytes), "Attach anyway", multiple files, cancel and refusal of a second attempt, navigation during inspection, disguised PDF, and the three demo scenarios against the real demo receiver.
-- The core exfiltration tests fail on 0.3.3 (verified by running them against the previous code).
+### Excel (`.xlsx`)
 
-## 6. Performance (measured, not estimated)
+- **Kept:** sheet order, names and visibility (hidden and very hidden sheets are sanitized and stay hidden), cell coordinates, rows, columns, styles, number formats, merged cells, tables, charts, notes, hyperlinks, unaffected formulas.
+- **Cells:** each sheet is read row by row with shared strings resolved (as the inspector reads it), so context across cells is found. A shared string is replaced once for every cell that uses it; rich-text runs keep their formatting (placeholder in the first run). A **sensitive number** becomes an inline string with the cell's style (`numbers_to_text`); placeholder text never goes into a numeric value node.
+- **Formula policy:** formulas are never executed. A formula whose text or cached result holds a value is **replaced by its placeholder as text** (`formulas_replaced`). If any value was replaced, every other formula's cached result is dropped and the workbook asks Excel to recalculate on open (`fullCalcOnLoad`), and the calculation chain is removed (`formulas_recalculated`); results that depended on replaced cells change. A shared/array formula definition holding a value refuses the copy (other cells depend on it).
+- **Other places:** sheet names holding a value become `Sheet N`; defined names, data validations, conditional formats and chart caches holding a value are removed; headers/footers, notes (author anonymized), threaded comments, link targets and properties are redacted; the saved folder path (`x15ac:absPath`) and printer settings are removed.
+- **Removed safely:** pictures (with their drawing anchor, relationships and parts).
+- **No Excel copy:** external links, data connections, query tables, pivot caches/tables, data models, Power Query (`DataMashup`), embedded objects, macros, signatures.
 
-`docs/results/file-benchmarks.json` (Node, `npm run bench:files`) and `docs/results/file-security-evidence.json` (browser):
+### PowerPoint (`.pptx`)
+
+- **Kept:** slide order, size, themes, masters, layouts, shape positions, tables, text structure and formatting; hidden slides are sanitized and stay hidden.
+- **Text:** slides, notes, masters, layouts, comments (authors anonymized), chart titles and diagrams; split runs as in Word; link display text and targets; alt text.
+- **Removed safely:** pictures (`p:pic`; a picture background becomes plain white, a picture fill becomes no fill) and charts' embedded workbooks (the chart keeps its saved values); chart caches holding a value.
+- **No PowerPoint copy:** audio/video, OLE objects, embedded fonts, macros, signatures.
+- **Layout limit:** placeholders are longer than most values, so text may reflow or overflow its box (`text_may_reflow`, shown in the review).
+
+### PDF — layout-preserving redaction for a defined subset
+
+- **How:** each page's content streams are parsed (operators with exact spans), every shown glyph is decoded and placed on the page (text matrix, CTM, font size, character/word spacing, horizontal scaling, rise). A logical text with inferred spaces and line breaks is scanned. Each glyph of a value is **removed from the content stream** and replaced by an equal text-space advance (`TJ` displacement), so the rest of the line keeps its position; a **black box** is painted where the glyphs were (rotation followed). Nothing is merely covered.
+- **Also:** annotations and form fields holding a value are removed (with popups and the fields), bookmarks or accessibility tags holding a value are removed, the XMP packet and Author/Creator entries always go, other Info entries holding a value go. Unreachable objects are deleted and the file is **rewritten in full** (no incremental update): earlier revisions are not carried over. A catch-all refuses the copy if any remaining string object still holds a value.
+- **Supported fonts:** simple Type1/TrueType fonts with WinAnsi, MacRoman or Standard encoding, `/Differences` with known glyph names, or a single-byte ToUnicode map; the standard 14 fonts (metrics bundled); composite fonts with `Identity-H` and a ToUnicode map (Word and Chromium exports).
+- **No PDF copy:** encrypted files, attachments, JavaScript, XFA, images or scans on a page (no OCR, no image redaction), inline images, Type3 or symbolic fonts, unknown glyph names, other CMaps, text inside form XObjects, undecodable stream filters. A text-only copy is then available separately; there is no "text-only PDF".
+- **Fidelity limits:** boxes use font-independent ascent/descent estimates; kerning and spacing of the remaining text are exact; text-selection order follows the original content order.
+
+### CSV, JSON, JSON Lines, TXT/Markdown
+
+- **CSV/TSV:** strict RFC 4180 parse with the content's delimiter (`,` `;` tab `|`), quoting, escaped quotes, embedded newlines, empty fields and original line endings kept; headers are cells like any other; a value split across cells is replaced in each. A replacement never makes a cell start with a formula character (`= + - @`). Encoding and BOM are kept (UTF-8, UTF-8 BOM, UTF-16 LE/BE).
+- **JSON:** lossless tokenizer: untouched tokens keep their exact text (key order, whitespace, large numbers). Keys and values are scanned with their keys as context. A sensitive **number becomes a string** placeholder (`numbers_to_text`). Keys that become equal after redaction get ` (2)`, ` (3)`… (`keys_renamed`); never overwritten. Duplicate keys in the original are ambiguous: no JSON copy.
+- **JSON Lines:** each line stays one JSON document; blank lines and line endings kept.
+- **TXT/Markdown and other text:** stay usable text, redacted line by line with line endings, structure and extension kept.
+
+### Native versus text-only output
+
+| Input                                    | "Attach sanitized copy" delivers   | Fidelity  | Text-only alternative (separate action) |
+| ---------------------------------------- | ---------------------------------- | --------- | --------------------------------------- |
+| DOCX                                     | `.docx`                            | layout    | `.md` if no Word copy                   |
+| XLSX                                     | `.xlsx`                            | structure | `.md` if no Excel copy                  |
+| PPTX                                     | `.pptx` (pictures removed if any)  | layout    | `.md` if no PowerPoint copy             |
+| PDF (supported subset)                   | `.pdf`, values removed and boxed   | layout    | `.md` if no PDF copy                    |
+| PDF with images/scans, unsupported fonts | nothing                            | —         | `.md` (text layer only, labelled)       |
+| CSV/TSV, JSON, JSON Lines                | same format                        | structure | `.txt`/`.md` if no copy                 |
+| TXT, Markdown, logs, code                | same format and extension          | structure | —                                       |
+| Images, archives, encrypted, legacy, RTF | nothing (original never delivered) | —         | —                                       |
+| Only the file name was sensitive (text)  | same bytes under a redacted name   | —         | —                                       |
+
+## 5. File support matrix
+
+Legend: VERIFIED = automated tests on the real built extension (modeled pages) and/or unit tests with real parsers, plus application opening where stated; PARTIAL = works with stated gaps; UNSUPPORTED = deliberately blocked; UNTESTED = no evidence.
+
+| Format                                                     | Inspection                   | Same-format copy                       | Opened in the application     | Secure delivery (modeled sites) | Live providers |
+| ---------------------------------------------------------- | ---------------------------- | -------------------------------------- | ----------------------------- | ------------------------------- | -------------- |
+| PDF (text layer, supported fonts)                          | VERIFIED                     | VERIFIED (layout-preserving redaction) | Word 16 (text), pdf.js render | VERIFIED                        | UNTESTED       |
+| PDF with images / scans / unsupported fonts / scripts      | PARTIAL (original withheld)  | UNSUPPORTED (text-only copy, labelled) | —                             | VERIFIED                        | UNTESTED       |
+| DOCX                                                       | VERIFIED                     | VERIFIED                               | Word 16, no repair            | VERIFIED                        | UNTESTED       |
+| DOCX with pictures/objects/macros/signature                | PARTIAL                      | UNSUPPORTED (text-only copy, labelled) | —                             | VERIFIED                        | UNTESTED       |
+| XLSX (incl. hidden sheets, formulas, notes, charts)        | VERIFIED                     | VERIFIED                               | Excel 16, no repair           | VERIFIED                        | UNTESTED       |
+| XLSX with external data / pivots / macros / objects        | VERIFIED                     | UNSUPPORTED (text-only copy, labelled) | —                             | VERIFIED                        | UNTESTED       |
+| PPTX (incl. masters, notes, hidden slides, charts)         | VERIFIED                     | VERIFIED (pictures removed)            | PowerPoint 16, no repair      | VERIFIED                        | UNTESTED       |
+| PPTX with video/audio/OLE/fonts/macros                     | PARTIAL                      | UNSUPPORTED (text-only copy, labelled) | —                             | VERIFIED                        | UNTESTED       |
+| CSV/TSV, JSON, JSON Lines                                  | VERIFIED (content-validated) | VERIFIED                               | parsed                        | VERIFIED                        | UNTESTED       |
+| TXT, Markdown, logs, code                                  | VERIFIED                     | VERIFIED                               | —                             | VERIFIED                        | UNTESTED       |
+| Encrypted OOXML/PDF, .doc/.xls/.ppt, RTF, images, archives | UNSUPPORTED (unscannable)    | —                                      | —                             | VERIFIED (blocked)              | UNTESTED       |
+
+### Application-opening and rendering evidence (2026-11-16)
+
+Microsoft 365 apps, version 16.0 (Word, Excel, PowerPoint), automated through COM with alerts off. Each was calibrated with a deliberately corrupted copy, which fails to open on the same path, so an open without error means no repair. Generated copies were opened read-only, their structures listed and compared with the originals, and the documents exported to PDF to look at.
+
+- **Word:** see 0.4.x evidence (`docs/results/docx-word-copy-rendered.pdf`).
+- **Excel** (rendering: `docs/results/xlsx-copy-rendered.pdf`): `tests/fixtures/office/excel-authored.xlsx` (authored by Excel 16) and a synthetic workbook with pictures, a chart cache, notes, links, formulas and a renamed sheet. Sheets, visibility, merged cells, styles, number formats, chart, note and link matched; `=SUM` recalculated; values replaced everywhere. Columns narrower than a placeholder clip it on screen.
+- **PowerPoint:** `tests/fixtures/office/powerpoint-authored.pptx` (authored by PowerPoint 16) and a synthetic deck with a picture background, a chart with an embedded workbook, comments, a hidden slide. Slides, size, 11 layouts, positions, tables, notes and hidden state matched; the picture was removed as reported. Rendering: `docs/results/pptx-copy-rendered.pdf`.
+- **PDF:** `tests/fixtures/office/word-exported.pdf` (Word's PDF export) and `chrome-printed.pdf` (Chromium print-to-PDF, Identity-H fonts) and the synthetic demo PDF. Rendered with pdf.js in Chromium (`docs/results/pdf-copy-word.png`, `pdf-copy-chrome.png`); text extracted independently by pdf.js (re-inspection), by Boundry's own content parser, and by **Microsoft Word's PDF import**: none of the values appear in any of the three.
+- Fixtures were made on a real machine; the user name, saved folder path and tenant sensitivity-label GUIDs were replaced afterwards by synthetic values (`scripts/scrub-fixture.ts`). Everything else is the application's own output.
+
+## 6. Test results
+
+`npm run verify` (0.5.0, 2026-11-16): **549 unit/integration tests passed, 104 browser tests passed, 0 failed, 0 skipped, 0 flaky** (`docs/results/tests.json`). Real-provider file tests: **none run** (UNTESTED). New suites in 0.5.0:
+
+- `tests/unit/package.test.ts`: lying ZIP sizes, CRC, duplicates, local/central mismatch, encryption flags, XML well-formedness, UTF-16 byte order, OPC consistency.
+- `tests/unit/structured.test.ts`, `xlsx.test.ts`, `pptx.test.ts`, `pdf-copy.test.ts`: every behavior in section 4, on application-authored and synthetic files.
+- `tests/unit/docx.test.ts`: unchanged Word behavior plus the thumbnail regression.
+- `tests/e2e/formats.spec.ts`: XLSX, PPTX, PDF, CSV/JSON at the upload boundary (names, MIME types, decoded bytes), a mixed batch per action, worker termination on timeout and cancellation.
+- `tests/e2e/identity.spec.ts`: the three approval issues (fail on 0.4.4) and the legitimate flows.
+
+## 7. Performance (0.4.0 measurements)
+
+`docs/results/file-benchmarks.json` and `docs/results/file-security-evidence.json`:
 
 | Case                                | File size       | Node median     | Browser (select → dialog) |
 | ----------------------------------- | --------------- | --------------- | ------------------------- |
@@ -131,12 +207,10 @@ Pathways (modeled pages, real extension): file picker **VERIFIED**, drag-and-dro
 | PDF 50 pages                        | 137 KB          | 377 ms          | 324 ms                    |
 | PDF 300 pages (limit)               | 830 KB          | 2.2 s           | 1.9 s                     |
 | DOCX 20 / 2,000 / 20,000 paragraphs | 1.4 / 7 / 58 KB | 1 / 14 / 148 ms | 187 ms (20,000)           |
-| Malformed PDF                       | 15 B            | 0.2 ms          | —                         |
-| 10 PDFs × 5 pages                   | —               | 323 ms total    | —                         |
 
-Responsiveness: the longest gap between animation frames during inspection was 29 ms (50 pages) and 79 ms (300 pages). Cost: pdf.js grows the content script to **1.79 MB**, loaded on supported AI pages. Moving parsing into an extension-origin worker or iframe is a follow-up.
+Copies add a second inspection in the worker. The worker bundle (`sanitizer.js`) is about 2 MB; it loads only in the offscreen document when a copy is needed.
 
-## 7. Demo (UTEP Cybersecurity Clinic)
+## 8. Demo (UTEP Cybersecurity Clinic)
 
 ```bash
 npm ci
@@ -145,19 +219,16 @@ npm run demo:files
 npm run demo
 ```
 
-1. `npm run build`, then Edge → `edge://extensions` → **Reload** Boundry (version **0.4.4**).
-2. `npm run demo:files` (writes the synthetic files to `docs/test-files/`), then `npm run demo` → open http://127.0.0.1:4173 and confirm the badge reads **Boundry active**.
-3. **Demo 1 – sensitive PDF:** "Attach files" → `customer-report.pdf`. Dialog: _ATTACHMENT BLOCKED · 3 sensitive findings: Email addresses, Social Security number, Tokens & API keys · The original file was not attached._ Point at "Files that reached the receiver": **No files received**. Click **Attach sanitized copy**. The receiver shows `customer-report.boundry-redacted.md · … · no demo secrets`.
-4. **Demo 2 – Word:** `internal-report.docx` (token and SSN split across formatting runs). Same flow, ending with `internal-report.boundry-redacted.md · no demo secrets`.
-5. **Demo 3 – unreadable:** select `scanned-contract.pdf` and `screenshot.png` together. Dialog: _File could not be safely inspected_ with one reason per file. **Cancel**. The receiver still shows nothing new.
+1. `npm run build`, then Edge → `edge://extensions` → **Reload** Boundry (version **0.5.0**).
+2. `npm run demo:files`, then `npm run demo` → open http://127.0.0.1:4173 and confirm the badge reads **Boundry active**.
+3. **Demo 1 – sensitive PDF:** "Attach files" → `customer-report.pdf`. Dialog: _ATTACHMENT BLOCKED · 3 sensitive findings … attaches customer-report.boundry-redacted.pdf (PDF, layout kept) · values removed from the page and covered with black boxes_. The receiver shows nothing until **Attach sanitized copy**, then `customer-report.boundry-redacted.pdf · … · no demo secrets` (the receiver decodes PDF streams).
+4. **Demo 2 – Word:** `internal-report.docx`. Same flow, ending with `internal-report.boundry-redacted.docx · no demo secrets`.
+5. **Demo 3 – unreadable:** `scanned-contract.pdf` and `screenshot.png` together: _File could not be safely inspected_, "this file will not be attached" per file. **Cancel**.
 6. Control: `meeting-notes.pdf` attaches immediately with "File scanned. No sensitive information detected."
-7. Optional: open DevTools → Network to show that no request was made for the blocked originals.
 
-**Contingency.** If a live AI site changes its layout or blocks automation, run the same files on the demo page, which is the controlled evidence. If the badge says _Boundry unavailable_, reload the tab. If nothing happens on file selection, check that the extension was reloaded (version 0.4.0) and the tab reopened. Never present a live site as protected without the badge.
+**Contingency.** If a live AI site changes its layout or blocks automation, run the same files on the demo page. If the badge says _Boundry unavailable_, reload the tab. Never present a live site as protected without the badge.
 
-## 8. Release summary for 0.4.0 (historical)
+## 9. Release notes
 
-- **Changed:** universal attachment quarantine; PDF/DOCX/XLSX/PPTX extraction; byte-level type identification; resource limits; verified sanitized copies; per-file review dialog (EN/ES); upload receiver in the demo page; synthetic demo files; credential/secret labels in detection; version 0.4.0. Two runtime dependencies were added: `pdfjs-dist@6.4.299` (Apache-2.0) and `fflate@0.8.3` (MIT). Runtime `npm audit --omit=dev` reports 0 vulnerabilities. The full `npm audit` reports a moderate `minimatch` advisory in the ESLint development toolchain, which is not shipped; the CI job runs the full audit and will flag it.
-- **Tested:** 390 unit/integration + 74 browser tests pass after a clean `npm ci`; invariant verified at the page-handler and network boundaries on modeled sites and on the demo page; performance measured (section 6).
-- **Remaining risk:** residual pathways (section 2); live providers UNTESTED for files; no OCR, so images and scans are blocked rather than inspected. PDF text that pdf.js cannot decode (U+FFFD or private-use glyphs) marks the file as partial, so the original is never delivered. A font whose mapping produces _wrong but valid_ characters cannot be recognized, and such a PDF would look clean. A bare "key:" label is not treated as a credential label.
-- **Readiness:** the three demo scenarios pass end to end on the controlled demo page with the real extension and real upload receiver (`tests/e2e/files.spec.ts`, "demo page" tests). Live-provider file behaviour is unverified, so present file protection on the demo page.
+- **0.5.0:** same-format copies for XLSX, PPTX, PDF (subset), CSV, JSON, JSON Lines and text, on a shared contract with independent verification; copies built in a terminable offscreen worker; strict ZIP/XML/package reading (actual inflated sizes); attachment approval by identity (count window, same-count swap and ambiguous Send fixed); review lines per file (format, fidelity, changes, limits, text-only alternative) and separate actions for text-only copies (EN/ES). New runtime dependency: `@cantoo/pdf-lib@2.11.1` (MIT; maintained fork of pdf-lib, which last released in 2022). MuPDF (true redaction API) was not used: AGPL-3.0. New permission: `offscreen`.
+- **0.4.0 (historical):** universal attachment quarantine; PDF/DOCX/XLSX/PPTX extraction; byte-level type identification; resource limits; verified sanitized copies; per-file review dialog; demo upload receiver. Dependencies `pdfjs-dist@6.4.299` (Apache-2.0) and `fflate@0.8.3` (MIT).

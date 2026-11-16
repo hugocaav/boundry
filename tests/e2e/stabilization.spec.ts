@@ -3,7 +3,7 @@
 // reached the upload endpoint, and what was actually sent. Synthetic data only.
 import { test, expect } from './fixtures';
 import type { BrowserContext, Page } from '@playwright/test';
-import { strToU8 } from 'fflate';
+import { strFromU8, strToU8, unzipSync } from 'fflate';
 import { makeDocx, para } from '../fixtures/files';
 
 // Gemini-shaped composer that uploads on selection, shows one indicator per attachment (with a
@@ -266,9 +266,12 @@ test.describe('file names and encodings at the upload boundary', () => {
     expect(await seen(page)).toEqual([]);
     await page.getByRole('button', { name: 'Attach sanitized copy' }).click();
     await expect.poll(() => uploads.length).toBe(1);
-    expect(uploads[0]!.name).toBe('utf16.boundry-redacted.md');
-    expect(uploads[0]!.body.toString('utf8')).not.toContain('123-45-6789');
-    expect(uploads[0]!.body.toString('utf8')).toContain('SSN: [REDACTED_SSN]');
+    // A Word copy: the rewritten part is UTF-8 and its declaration says so.
+    expect(uploads[0]!.name).toBe('utf16.boundry-redacted.docx');
+    const document = strFromU8(unzipSync(uploads[0]!.body)['word/document.xml']!);
+    expect(document).toMatch(/^<\?xml version="1.0" encoding="UTF-8"\?>/);
+    expect(document).not.toContain('123-45-6789');
+    expect(document).toContain('SSN: [REDACTED_SSN]');
   });
   test('a Word part in an unsupported encoding is not delivered as the original', async ({
     context,

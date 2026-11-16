@@ -32,6 +32,8 @@ export interface Extraction {
   /** True only when every byte of the original that the site could read was inspected. */
   complete?: boolean;
   reason?: FileReason;
+  /** Package parts that were not inspected (a copy may still drop them safely). */
+  uninspected?: string[];
 }
 
 /** Where a finding was seen: readable text, line-rejoined text, hidden content or the file name. */
@@ -55,4 +57,6 @@ export interface FileInspection {
   reason?: FileReason;
   /** Extracted text (sanitized copies are built from it). Absent when nothing could be read. */
   text?: string;
+  /** Parts of the original that were not inspected (see Extraction.uninspected). */
+  uninspected?: string[];
 }

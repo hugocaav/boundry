@@ -1,5 +1,7 @@
 import { test, expect } from './fixtures';
 import type { BrowserContext, Page } from '@playwright/test';
+import { strFromU8, unzipSync } from 'fflate';
+import { decodedPdf } from './decode';
 import { DEMO_LINES, DEMO_SECRETS, makeDocx, makePdf, para } from '../fixtures/files';
 
 // An AI-site model that uploads IMMEDIATELY on selection, drop or paste (as ChatGPT does), before
@@ -108,15 +110,16 @@ test('sensitive PDF: original never reaches the page or the network; only the ve
   await page.getByRole('button', { name: 'Attach sanitized copy' }).click();
   await expect.poll(() => uploads.length).toBe(1);
   const [copy] = uploads;
-  expect(copy!.name).toBe('customer-report.boundry-redacted.md');
-  const text = copy!.body.toString('utf8');
-  noSecrets(text);
-  expect(text).toContain('SSN: [REDACTED_SSN]');
-  expect(text).toContain('Customer: Jane Smith');
-  expect(text).not.toContain('%PDF');
+  // A new PDF with the page layout kept: values removed from the page content and covered.
+  expect(copy!.name).toBe('customer-report.boundry-redacted.pdf');
+  expect(copy!.body.subarray(0, 5).toString('latin1')).toBe('%PDF-');
+  const decoded = await decodedPdf(copy!.body);
+  noSecrets(decoded);
+  expect(decoded).toContain('(Customer: Jane Smith) Tj');
+  expect(decoded).toMatch(/ l h f/); // black boxes
   expect(await seen(page)).toEqual([
-    'input:customer-report.boundry-redacted.md',
-    'customer-report.boundry-redacted.md',
+    'input:customer-report.boundry-redacted.pdf',
+    'customer-report.boundry-redacted.pdf',
   ]);
 });
 
@@ -143,10 +146,12 @@ test('sensitive DOCX by drag and drop: split runs detected, only the sanitized c
   await page.getByRole('button', { name: 'Attach sanitized copy' }).click();
   await expect
     .poll(() => uploads.map((u) => u.name))
-    .toEqual(['internal-report.boundry-redacted.md']);
-  const text = uploads[0]!.body.toString('utf8');
-  noSecrets(text);
-  expect(text).toContain('Deploy token: [REDACTED_TOKEN]');
+    .toEqual(['internal-report.boundry-redacted.docx']);
+  const parts = Object.values(unzipSync(uploads[0]!.body)).map((p) => strFromU8(p));
+  noSecrets(parts.join('\n'));
+  // Visible text of the body (runs joined): the value spanned three runs.
+  const body = strFromU8(unzipSync(uploads[0]!.body)['word/document.xml']!);
+  expect(body.replace(/<[^>]+>/g, '')).toContain('Deploy token: [REDACTED_TOKEN]');
 });
 
 test('unscannable image (picker and clipboard paste): rejected, no bytes leave', async ({
@@ -237,9 +242,9 @@ test('multiple files: clean ones and sanitized copies are delivered; the unscann
   await page.getByRole('button', { name: 'Attach sanitized copy' }).click();
   await expect
     .poll(() => uploads.map((u) => u.name).sort())
-    .toEqual(['customer-report.boundry-redacted.md', 'notes.txt']);
-  for (const u of uploads) noSecrets(u.body.toString('utf8'));
-  expect((await seen(page)).filter((n) => n.includes('photo') || n.endsWith('.pdf'))).toEqual([]);
+    .toEqual(['customer-report.boundry-redacted.pdf', 'notes.txt']);
+  noSecrets(await decodedPdf(uploads.find((u) => u.name.endsWith('.pdf'))!.body));
+  expect((await seen(page)).filter((n) => /photo|customer-report.pdf/.test(n))).toEqual([]);
 });
 
 test('cancel delivers nothing; a second attempt during review is refused', async ({
@@ -309,14 +314,14 @@ test.describe('demo page: attachment scenarios', () => {
     await page.getByRole('button', { name: 'Attach sanitized copy' }).click();
     await expect(page.locator('#uploads li')).toHaveCount(1);
     expect(await received(page)).toMatchObject([
-      { name: 'customer-report.boundry-redacted.md', secrets: [] },
+      { name: 'customer-report.boundry-redacted.pdf', secrets: [] },
     ]);
     await page
       .locator('.receiver')
       .last()
       .screenshot({ path: 'docs/results/demo-pdf-receiver.png' });
   });
-  test('Demo 2: Word document → original blocked, sanitized rendition delivered', async ({
+  test('Demo 2: Word document → original blocked, sanitized Word copy delivered', async ({
     page,
   }) => {
     await page.locator('#attachments').setInputFiles(demoFile('internal-report.docx'));
@@ -328,7 +333,7 @@ test.describe('demo page: attachment scenarios', () => {
     await page.getByRole('button', { name: 'Attach sanitized copy' }).click();
     await expect(page.locator('#uploads li')).toHaveCount(1);
     expect(await received(page)).toMatchObject([
-      { name: 'internal-report.boundry-redacted.md', secrets: [] },
+      { name: 'internal-report.boundry-redacted.docx', secrets: [] },
     ]);
   });
   test('Demo 3: unreadable files → rejected, the receiver gets nothing', async ({ page }) => {

@@ -185,16 +185,14 @@ export async function extractPdf(bytes: Uint8Array, budget: Budget): Promise<Ext
       ...packets.map(xmlEverything),
       ...strings(fields),
       ...strings(scripts),
+      // Document properties are scanned, but they are not document text: never in a text copy.
+      ...props,
     ].join('\n');
     // JavaScript can assemble or hide content; earlier revisions (incremental updates) keep
     // replaced text in the file. Neither is inspected, so the original is never delivered.
     const active =
       Boolean(scripts && Object.keys(scripts).length) || Boolean(await safely(doc.hasJSActions()));
-    const text = [
-      pages.join('\n\n'),
-      outline.length ? `## Outline\n\n${outline.join('\n')}` : '',
-      props.length ? `## Document properties\n\n${props.join('\n')}` : '',
-    ]
+    const text = [pages.join('\n\n'), outline.length ? `## Outline\n\n${outline.join('\n')}` : '']
       .filter(Boolean)
       .join('\n\n');
     const garbled = isGarbled(text);

@@ -1,6 +1,7 @@
-import { unzipSync, type UnzipFileInfo } from 'fflate';
 import { expired, LIMITS, pause, type Budget } from './limits';
 import type { Extraction } from './types';
+import { decodeXml, parseXml } from './xml';
+import { listZip, readEntry, ZipError } from './zip';
 
 type Kind = 'docx' | 'xlsx' | 'pptx';
 const MAIN: Record<string, Kind> = {
@@ -19,21 +20,9 @@ const TEXT_TAGS = new Set([
 ]);
 const PROPERTY_PARTS = /^docProps\/(core|app|custom)\.xml$/;
 
-const decodeXml = (s: string) =>
-  s.replace(/&(#x[0-9a-f]+|#\d+|lt|gt|amp|quot|apos);/gi, (m, e: string) => {
-    const lower = e.toLowerCase();
-    if (lower === 'lt') return '<';
-    if (lower === 'gt') return '>';
-    if (lower === 'amp') return '&';
-    if (lower === 'quot') return '"';
-    if (lower === 'apos') return "'";
-    const code = lower.startsWith('#x')
-      ? parseInt(lower.slice(2), 16)
-      : parseInt(lower.slice(1), 10);
-    return Number.isFinite(code) && code <= 0x10ffff ? String.fromCodePoint(code) : m;
-  });
+export { decodeXml };
 
-const attributes = (source: string): Record<string, string> =>
+export const attributes = (source: string): Record<string, string> =>
   Object.fromEntries(
     [...source.matchAll(/([\w:.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)].map((a) => [
       a[1]!,
@@ -69,8 +58,40 @@ export function xmlEverything(xml: string): string {
   return out.join('\n');
 }
 
+/**
+ * Word stores a legacy copy of drawings on VML shapes as `o:gfxdata`: a base64 zip of DrawingML.
+ * Its XML is scanned in place of the base64 (which is noise to the detector). Data that cannot be
+ * decoded leaves the part partly uninspected (`ok` false).
+ */
+export function unpackGfxdata(xml: string): { rest: string; inner: string[]; ok: boolean } {
+  const inner: string[] = [];
+  let ok = true;
+  const rest = xml.replace(
+    /\bo:gfxdata\s*=\s*(?:"([^"]*)"|'([^']*)')/g,
+    (_m, dq?: string, sq?: string) => {
+      try {
+        const binary = atob(decodeXml(dq ?? sq ?? '').replace(/\s+/g, ''));
+        const zip = Uint8Array.from(binary, (c) => c.charCodeAt(0));
+        const entries = listZip(zip);
+        if (entries.reduce((n, e) => n + e.originalSize, 0) > 1_000_000) throw new Error();
+        for (const entry of entries) {
+          const name = entry.name;
+          const decoded = XML_PART.test(name) ? decodeXmlPart(readEntry(zip, entry)) : null;
+          if (decoded === null || hasDoctype(decoded)) ok = false;
+          // Word-generated base64 hashes of the shape, not content: kept out of the secret scan.
+          else inner.push(decoded.replace(/\b(?:shape|text)CheckSum\s*=\s*"[^"]*"/g, ''));
+        }
+      } catch {
+        ok = false;
+      }
+      return '';
+    },
+  );
+  return { rest, inner, ok };
+}
+
 /** Text of one XML part with paragraph, row and cell boundaries kept. Runs are concatenated. */
-export function xmlText(xml: string, everyTextNode = false): string {
+export function xmlText(xml: string): string {
   let out = '';
   let inText = false;
   // Declarations, processing instructions and comments (<?…?>, <!…>) are skipped here (they are
@@ -81,14 +102,14 @@ export function xmlText(xml: string, everyTextNode = false): string {
     const [, closing, tag, selfClosing, chars] = m;
     if (tag === undefined && chars === undefined) continue;
     if (chars !== undefined) {
-      if (inText || everyTextNode) out += decodeXml(chars);
+      if (inText) out += decodeXml(chars);
       continue;
     }
     if (TEXT_TAGS.has(tag!)) inText = !closing && !selfClosing;
     if (tag === 'w:tab' || (closing && (tag === 'w:tc' || tag === 'c'))) out += '\t';
     else if (tag === 'w:br' || tag === 'w:cr' || tag === 'a:br') out += '\n';
-    else if (closing && /^(w:p|a:p|row|w:tr|si|vt:lpwstr)$/.test(tag!)) out += '\n';
-    else if (everyTextNode && closing) out += '\n';
+    else if (tag === 'w:noBreakHyphen') out += '-';
+    else if (closing && /^(w:p|a:p|row|w:tr|si)$/.test(tag!)) out += '\n';
   }
   // A cell's paragraph break is not a row break: "Card\n\t4111…\n\t\n" → "Card\t4111…\n".
   return out
@@ -137,69 +158,67 @@ export function decodeXmlPart(bytes: Uint8Array): string | null {
     const name = declared[1]!.toLowerCase();
     const family = /^(utf-?8|us-ascii|ascii)$/.test(name)
       ? 'utf-8'
-      : /^utf-?16(le|be)?$/.test(name)
-        ? 'utf-16'
-        : 'other';
+      : /^utf-?16le$/.test(name)
+        ? 'utf-16le' // an explicit byte order must match the bytes
+        : /^utf-?16be$/.test(name)
+          ? 'utf-16be'
+          : /^utf-?16$/.test(name)
+            ? 'utf-16'
+            : 'other';
     if (family === 'other' || !encoding.startsWith(family)) return null;
   }
   return text;
 }
 
+/** XML parts of an Office package (VML drawings, e.g. Excel comment shapes, are XML too). */
+export const XML_PART = /\.(xml|rels|vml)$/i;
+
 export async function extractOoxml(bytes: Uint8Array, budget: Budget): Promise<Extraction> {
-  // Pass 1: read the central directory only. Nothing is inflated until every limit has passed.
-  const listed: UnzipFileInfo[] = [];
+  // Pass 1: the central directory only (strict, see zip.ts). Nothing is inflated yet.
+  let listed;
   try {
-    unzipSync(bytes, {
-      filter: (f: UnzipFileInfo) => {
-        if (listed.length <= LIMITS.maxZipEntries) listed.push(f);
-        return false;
-      },
-    });
-  } catch {
-    return { reason: 'malformed' };
+    listed = listZip(bytes);
+  } catch (e) {
+    return { reason: e instanceof ZipError && e.reason !== 'timeout' ? e.reason : 'malformed' };
   }
-  if (listed.length > LIMITS.maxZipEntries) return { reason: 'too_large' };
   const uninspectable: string[] = [];
   const partNames: string[] = [];
-  let total = 0;
   for (const f of listed) {
-    if (/(^|\/)\.\.(\/|$)|^[/\\]|\\/.test(f.name)) return { reason: 'malformed' };
-    if (!/\.(xml|rels)$/i.test(f.name)) {
-      if (!f.name.endsWith('/')) uninspectable.push(f.name);
-      continue;
-    }
-    // Two entries with one name: readers disagree on which one counts.
-    if (partNames.includes(f.name)) return { reason: 'malformed' };
-    if (f.originalSize > LIMITS.maxZipEntryBytes) return { reason: 'too_large' };
-    if (
-      f.originalSize > 1_000_000 &&
-      f.originalSize / Math.max(f.size, 1) > LIMITS.maxCompressionRatio
-    )
-      return { reason: 'too_large' };
-    total += f.originalSize;
-    if (total > LIMITS.maxZipTotalBytes) return { reason: 'too_large' };
-    partNames.push(f.name);
+    if (XML_PART.test(f.name)) partNames.push(f.name);
+    else uninspectable.push(f.name);
   }
   const kind = partNames.map((n) => MAIN[n]).find(Boolean);
   if (!kind || !partNames.includes('[Content_Types].xml')) return { reason: 'archive' };
-  // Pass 2: inflate and decode one part at a time, so the deadline and the extracted-size limit
-  // are enforced between parts and the page gets a chance to breathe.
+  // Pass 2: inflate (actual sizes counted) and decode one part at a time, so the deadline and the
+  // extracted-size limit are enforced between parts and the page gets a chance to breathe.
   const parts = new Map<string, string>();
+  const illFormed = new Set<string>();
   let yielded = Date.now();
-  for (const name of partNames) {
+  let total = 0;
+  for (const entry of listed.filter((f) => XML_PART.test(f.name))) {
+    const name = entry.name;
     if (expired(budget)) return { reason: 'timeout' };
-    let raw: Uint8Array | undefined;
+    let raw: Uint8Array;
     try {
-      raw = unzipSync(bytes, { filter: (f) => f.name === name })[name];
-    } catch {
-      return { reason: 'malformed' };
+      raw = readEntry(bytes, entry, budget);
+    } catch (e) {
+      return { reason: e instanceof ZipError ? e.reason : 'malformed' };
     }
-    const decoded = raw ? decodeXmlPart(raw) : null;
+    total += raw.length;
+    if (total > LIMITS.maxZipTotalBytes) return { reason: 'too_large' };
+    const decoded = decodeXmlPart(raw);
     if (decoded === null) uninspectable.push(name);
     else {
       budget.chars += decoded.length;
       if (budget.chars > LIMITS.maxExtractedChars) return { reason: 'too_large' };
       parts.set(name, decoded);
+      // Readers disagree about XML that is not well-formed: its text is still scanned below, but
+      // the part does not count as inspected.
+      try {
+        parseXml(decoded);
+      } catch {
+        illFormed.add(name);
+      }
     }
     if (Date.now() - yielded > 16) {
       await pause();
@@ -217,12 +236,20 @@ export async function extractOoxml(bytes: Uint8Array, budget: Budget): Promise<E
       : [];
   const main = Object.keys(MAIN).find((n) => MAIN[n] === kind)!;
   // Body parts first (in slide/sheet order), then everything else that holds text: headers,
-  // footers, notes, comments, glossary, custom XML; document properties last.
-  const rank = (n: string) =>
-    n === main ? 0 : /^(ppt\/slides|xl\/worksheets)\//.test(n) ? 1 : PROPERTY_PARTS.test(n) ? 3 : 2;
+  // footers, notes, comments, glossary. Document properties, custom XML and link targets are not
+  // document text: they are scanned only as hidden content (`extra`), so they never appear in a
+  // text copy and a value Word also stores as a link target is not counted twice.
+  const rank = (n: string) => (n === main ? 0 : /^(ppt\/slides|xl\/worksheets)\//.test(n) ? 1 : 2);
   const sections: string[] = [];
   for (const name of names
-    .filter((n) => /\.xml$/i.test(n) && n !== '[Content_Types].xml' && n !== 'xl/sharedStrings.xml')
+    .filter(
+      (n) =>
+        /\.xml$/i.test(n) &&
+        n !== '[Content_Types].xml' &&
+        n !== 'xl/sharedStrings.xml' &&
+        !PROPERTY_PARTS.test(n) &&
+        !n.startsWith('customXml/'),
+    )
     .sort(
       (a, b) =>
         rank(a) - rank(b) ||
@@ -230,44 +257,37 @@ export async function extractOoxml(bytes: Uint8Array, budget: Budget): Promise<E
         order(a) - order(b),
     )) {
     const xml = read(name);
-    const text = (
-      /^xl\/worksheets\//.test(name)
-        ? sheetText(xml, shared)
-        : PROPERTY_PARTS.test(name) || name.startsWith('customXml/')
-          ? xmlText(xml, true)
-          : xmlText(xml)
-    ).trim();
-    if (text) sections.push(`## ${name}\n\n${text}`);
+    const text = (/^xl\/worksheets\//.test(name) ? sheetText(xml, shared) : xmlText(xml)).trim();
+    // Word text copies carry no part names; sheet and slide names help orient a reader.
+    if (text) sections.push(kind === 'docx' ? text : `## ${name}\n\n${text}`);
   }
-  // External hyperlink targets live in relationship parts (attribute order and quotes vary).
-  const links = names
-    .filter((n) => n.endsWith('.rels'))
-    .flatMap((n) => [...read(n).matchAll(/<Relationship\b([^>]*)>/g)])
-    .map((m) => attributes(m[1]!))
-    .filter((a) => a.TargetMode === 'External' && a.Target)
-    .map((a) => a.Target!);
-  if (links.length) sections.push(`## Links\n\n${links.join('\n')}`);
-  if (kind === 'xlsx' && shared.length) sections.push(`## Shared strings\n\n${shared.join('\n')}`);
   const text = sections.join('\n\n');
+  // Fail closed on what the readable rendition leaves out: every character, CDATA, comment and
+  // attribute value of every inspected part (alt text, field instructions, hidden properties…),
+  // including the decoded legacy drawing copies. Shared strings are counted where cells use them;
+  // each one, used or not, is also scanned whole (rich-text runs joined) as hidden content, so a
+  // value is not counted twice.
+  const hidden: string[] = [shared.join('\n')];
+  for (const n of names) {
+    const { rest, inner, ok } = unpackGfxdata(read(n));
+    if (!ok) uninspectable.push(`${n}#gfxdata`);
+    hidden.push(xmlEverything(rest), ...inner.map(xmlEverything));
+  }
   const macro = uninspectable.some((n) => /vbaProject\.bin$/i.test(n));
-  const foreign = uninspectable.some((n) => !/\.(xml|rels)$/i.test(n));
+  const foreign = uninspectable.some((n) => !XML_PART.test(n));
   // OOXML never needs a DTD; a part that declares one could expand entities we do not.
-  for (const n of names) if (/\.(xml|rels)$/i.test(n) && hasDoctype(read(n))) uninspectable.push(n);
+  for (const n of names) if (hasDoctype(read(n)) || illFormed.has(n)) uninspectable.push(n);
   return {
     format: kind,
     text,
-    // Fail closed on what the readable rendition leaves out: every character, CDATA, comment and
-    // attribute value of every inspected part (alt text, field instructions, hidden properties…).
-    extra: names
-      .filter((n) => /\.(xml|rels)$/i.test(n))
-      .map((n) => xmlEverything(read(n)))
-      .join('\n'),
+    extra: hidden.join('\n'),
     complete: uninspectable.length === 0,
+    uninspected: uninspectable,
     reason: !uninspectable.length
       ? undefined
       : macro
         ? 'macros'
-        : undecodable && !foreign
+        : (undecodable || illFormed.size) && !foreign
           ? 'unreadable'
           : 'embedded',
   };

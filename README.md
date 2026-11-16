@@ -1,4 +1,4 @@
-# Boundry v0.4.4 — local checks before prompts and files reach AI chat sites
+# Boundry v0.5.0 — local checks before prompts and files reach AI chat sites
 
 Boundry is an Edge/Chrome (Manifest V3) extension. It checks what you are about to send to **ChatGPT, Claude, Gemini, Copilot or Microsoft 365 Copilot** on your own device, before it leaves the browser. No server, API key or account is involved.
 
@@ -21,7 +21,7 @@ Boundry is an Edge/Chrome (Manifest V3) extension. It checks what you are about 
 Boundry is a browser-side guardrail, **not network DLP and not a guarantee against every disclosure**:
 
 - Not covered: cloud-drive pickers and the File System Access API, direct API calls, native apps, voice, edits to earlier messages, site autosave of drafts, frames the extension does not run in, obfuscated values and meaning-level confidentiality. Attachments Boundry did not check (for example from a cloud picker) keep the recognized Send path blocked, but the file itself has already reached the site.
-- Detection is pattern-based: false positives and misses remain possible. "Inspected" means the extractable text and hidden fields were scanned; images inside documents are not read (no OCR), so such originals are withheld and only a text copy is offered.
+- Detection is pattern-based: false positives and misses remain possible. "Inspected" means the extractable text and hidden fields were scanned; images inside documents are not read (no OCR), so such originals are withheld. "Attach sanitized copy" attaches a new file of the same format (Word, Excel, PowerPoint, PDF for a defined subset, CSV, JSON, text) with values replaced, built and verified in an isolated worker; a text-only copy is a separate, labelled choice (see `docs/FILE-PROTECTION.md`).
 - An unknown page layout shows **Boundry unavailable**. Enter in a recognized message box is still checked, but a Send control Boundry cannot identify is not. Do not rely on a page without the **Boundry active** badge.
 - Users can disable or remove the extension.
 

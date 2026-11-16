@@ -1,4 +1,4 @@
-# Manual test guide — Boundry 0.4.4 in Edge
+# Manual test guide — Boundry 0.5.0 in Edge
 
 ## 0. Install the new build
 
@@ -33,13 +33,14 @@
 
 Run `npm run demo:files` once to create the sample documents in `docs/test-files/`. Use the **+ / attach** button or drag the file onto the chat:
 
-| File                                     | Expected                                                                                                                                           |
-| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `customer-report.pdf`                    | _ATTACHMENT BLOCKED · 3 sensitive findings_ · original **not** attached · **Attach sanitized copy** attaches `customer-report.boundry-redacted.md` |
-| `internal-report.docx`                   | Same, 3 findings (values split across formatting runs)                                                                                             |
-| `contacts-email.txt`                     | Review dialog · **Attach anyway** attaches the original; **Cancel** attaches nothing                                                               |
-| `meeting-notes.pdf`, `visits-clean.csv`  | Attach normally with "File scanned. No sensitive information detected."                                                                            |
-| `scanned-contract.pdf`, `screenshot.png` | _File could not be safely inspected_ · nothing is attached                                                                                         |
+| File                                                                    | Expected                                                                                                                                                                                                                                 |
+| ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `customer-report.pdf`                                                   | _ATTACHMENT BLOCKED · 3 sensitive findings_ · original **not** attached · **Attach sanitized copy** attaches `customer-report.boundry-redacted.pdf`: the same pages, values removed and covered with black boxes                         |
+| `internal-report.docx`                                                  | Same, 3 findings (values split across formatting runs) · **Attach sanitized copy** attaches `internal-report.boundry-redacted.docx`, a new Word document that opens in Word with `[REDACTED_…]` placeholders and the original formatting |
+| `tests/fixtures/office/excel-authored.xlsx`, `powerpoint-authored.pptx` | Blocked · the review line says `attaches … .xlsx (Excel workbook, structure kept)` / `.pptx (PowerPoint presentation, layout kept)` and what changes · the copies open in Excel/PowerPoint with `[REDACTED_…]` placeholders              |
+| `contacts-email.txt`                                                    | Review dialog · **Attach anyway** attaches the original; **Cancel** attaches nothing                                                                                                                                                     |
+| `meeting-notes.pdf`, `visits-clean.csv`                                 | Attach normally with "File scanned. No sensitive information detected."                                                                                                                                                                  |
+| `scanned-contract.pdf`, `screenshot.png`                                | _File could not be safely inspected_ · nothing is attached                                                                                                                                                                               |
 
 The controlled proof (what actually reached an upload endpoint) is the demo page: `npm run demo`, section "Files that reached the receiver".
 

@@ -1,5 +1,9 @@
 import type { SensitiveFinding } from './types';
 
+/** The placeholder for one redacted range covering findings of these types. */
+export const placeholder = (types: Set<string>) =>
+  `[REDACTED_${types.has('token') ? 'TOKEN' : types.size === 1 ? [...types][0]!.toUpperCase() : 'SENSITIVE'}]`;
+
 export function redact(text: string, findings: SensitiveFinding[]): string {
   const sorted = [...findings].sort((a, b) => a.start - b.start || b.end - a.end);
   const ranges: { start: number; end: number; types: Set<string> }[] = [];
@@ -21,12 +25,7 @@ export function redact(text: string, findings: SensitiveFinding[]): string {
   let output = '';
   let cursor = 0;
   for (const r of ranges) {
-    const label = r.types.has('token')
-      ? 'TOKEN'
-      : r.types.size === 1
-        ? [...r.types][0]!.toUpperCase()
-        : 'SENSITIVE';
-    output += text.slice(cursor, r.start) + `[REDACTED_${label}]`;
+    output += text.slice(cursor, r.start) + placeholder(r.types);
     cursor = r.end;
   }
   return output + text.slice(cursor);

@@ -2,10 +2,13 @@ import { assessDemo, assessFile, decide } from '../profile';
 import { redact } from '../core/redactor';
 import type { SensitiveFinding } from '../core/types';
 import { decodeText, identify } from './identify';
+import { detectCsv, isJson, isJsonl } from './structured';
 import { LIMITS, newBudget, type Budget } from './limits';
 import { extractOoxml } from './ooxml';
 import { extractPdf } from './pdf';
 import type { Extraction, FileFinding, FileInspection } from './types';
+
+export { nativeCopy, wordCopy } from './native';
 
 // PDF extraction breaks lines inside values ("123-45-\n6789"); scan a rejoined variant as well.
 const rejoined = (text: string) =>
@@ -96,7 +99,17 @@ export async function inspectFile(
     lastModified: original.lastModified,
   });
   const ex = await bounded(bytes, timeoutMs);
-  const format = ex.format ?? base.format;
+  // Text formats are told apart by content (validated), not trusted from the name alone.
+  const format =
+    ex.format === 'text' && ex.text
+      ? detectCsv(ex.text, original.name, original.type)
+        ? 'csv'
+        : isJsonl(ex.text, original.name)
+          ? 'jsonl'
+          : isJson(ex.text)
+            ? 'json'
+            : 'text'
+      : (ex.format ?? base.format);
   if (ex.text === undefined)
     return { ...base, file, format, status: 'unscannable', reason: ex.reason ?? 'error' };
   if (ex.text.length + (ex.extra?.length ?? 0) > LIMITS.maxExtractedChars)
@@ -136,6 +149,7 @@ export async function inspectFile(
     findings,
     reason: ex.reason,
     text: ex.text,
+    uninspected: ex.uninspected,
   };
 }
 
@@ -161,12 +175,12 @@ export function sanitizedCopy(item: FileInspection, terms: readonly string[]): F
   const named = assessDemo(item.name, terms);
   if (scan.reason || named.reason) return null;
   const { stem, ext } = safeName(item.name, named.findings);
-  const plain = item.format === 'text';
+  const plain = ['text', 'csv', 'json', 'jsonl'].includes(item.format);
   const renameOnly = item.scanComplete && item.findings.every((f) => f.origin === 'name');
   if (renameOnly && !named.findings.length) return null; // clean and complete: nothing to replace
   const name = renameOnly
     ? `${stem}${ext}`
-    : `${stem}.boundry-redacted${plain ? ext || '.txt' : '.md'}`;
+    : `${stem}.boundry-redacted${plain ? (/^json/.test(item.format) ? '.txt' : ext || '.txt') : '.md'}`;
   if (assessDemo(name, terms).findings.length) return null;
   if (renameOnly) return new File([item.file], name, { type: item.file.type });
   const body = redact(item.text, scan.findings);

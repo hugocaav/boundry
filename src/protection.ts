@@ -8,8 +8,9 @@ import type { Settings } from './settings';
 import type { ActivityEvent } from './activity';
 import { onLanguageChange, t } from './i18n';
 import { createAttachmentGate, type ReviewItem } from './files/gate';
+import { isolatedCopy } from './files/isolate';
 
-export const VERSION = '0.4.4';
+export const VERSION = '0.5.0';
 type Snapshot = { composer: Composer; text: string; route: string; revision: number };
 export function installProtection(adapter: SiteAdapter, initial: Settings) {
   let settings = initial,
@@ -25,61 +26,71 @@ export function installProtection(adapter: SiteAdapter, initial: Settings) {
   let last: { composer: Composer; text: string; route: string; at: number } | undefined;
   let error: Assessment['reason'] | undefined;
   let syncBlocked: string | undefined;
-  // Attachment approval. A gate delivery approves the attachment indicators it produces, for
-  // this composer, route and settings revision only. While the delivery's indicators are still
-  // appearing ("open"), the ceiling follows the count; once the count has been stable it is fixed.
-  // Later the ceiling only goes down (removals), so an indicator that appears without a delivery
-  // (a cloud-drive picker, a paste the gate did not see) exceeds it and blocks Send.
-  let approval:
-    | {
-        composer: Composer;
-        route: string;
-        revision: number;
-        ceiling: number;
-        open: boolean;
-        openedAt: number;
-        stableAt: number;
-        last: number;
-        tainted: boolean;
-      }
-    | undefined;
+  // Attachment approval follows identity, not counts or timing. A gate delivery (for this composer,
+  // route and settings revision) holds one slot per delivered file. An attachment indicator is
+  // approved only when it appeared after that delivery, names one of its files, and takes that
+  // file's slot: one indicator (with whatever sits inside it) per delivered file. A slot whose
+  // indicator disappears is spent. Anything else (a cloud-drive pick, a same-count swap, an
+  // indicator that names no delivered file) blocks the recognized Send paths with an explanation.
+  interface Slot {
+    name: string;
+    el?: Element;
+    spent: boolean;
+  }
+  interface Delivery {
+    composer: Composer;
+    route: string;
+    revision: number;
+    before: Set<Element>;
+    slots: Slot[];
+  }
+  let deliveries: Delivery[] = [];
+  let indicatorsBefore = new Set<Element>();
+  const indicators = (c: Composer) => adapter.attachmentElements?.(c) ?? null;
   const chipCount = (c: Composer) =>
-    adapter.attachmentCount?.(c) ?? (adapter.attachments(c) ? 1 : 0);
+    indicators(c)?.length ?? adapter.attachmentCount?.(c) ?? (adapter.attachments(c) ? 1 : 0);
+  const label = (el: Element) =>
+    [el.getAttribute('aria-label'), el.getAttribute('title'), el.textContent].join(' ');
+  const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  // The whole file name, not part of a longer one ("notes.txt" is not "drive-notes.txt").
+  const names = (text: string, name: string) =>
+    new RegExp(`(?<![\\p{L}\\p{N}_.-])${escape(name)}(?![\\p{L}\\p{N}_.-])`, 'u').test(text);
   const reconcile = () => {
-    if (!approval) return;
     const c = adapter.composer();
-    if (
-      c !== approval.composer ||
-      approval.route !== location.href ||
-      approval.revision !== revision
-    ) {
-      approval = undefined;
-      return;
-    }
-    const n = chipCount(c);
-    const now = Date.now();
-    if (approval.open) {
-      if (n !== approval.last) {
-        approval.last = n;
-        approval.stableAt = now;
+    deliveries = deliveries.filter(
+      (d) => d.composer === c && d.route === location.href && d.revision === revision,
+    );
+    for (const d of deliveries)
+      for (const s of d.slots)
+        if (s.el && (!s.el.isConnected || !names(label(s.el), s.name))) {
+          s.el = undefined;
+          s.spent = true;
+        }
+    const els = c ? indicators(c) : null;
+    if (!els) return;
+    const taken = new Set(deliveries.flatMap((d) => d.slots.map((s) => s.el)));
+    for (const el of els.filter((e) => !els.some((o) => o !== e && o.contains(e)))) {
+      if (taken.has(el)) continue;
+      for (const d of deliveries) {
+        if (d.before.has(el)) continue;
+        const slot = d.slots.find((s) => !s.el && !s.spent && names(label(el), s.name));
+        if (slot) {
+          slot.el = el;
+          break;
+        }
       }
-      approval.ceiling = n;
-      // Closed once indicators exist and stopped changing, or when none ever appeared.
-      if ((n > 0 && now - approval.stableAt >= 1500) || now - approval.openedAt >= 10_000)
-        approval.open = false;
-    } else {
-      if (n < approval.ceiling) approval.ceiling = n;
-      if (n === 0) approval = undefined;
     }
   };
-  /** True when nothing is attached, or every indicator is covered by a current approval. */
+  /** True when nothing is attached, or every indicator is identified as a delivered file. */
   const attachmentsApproved = (c: Composer) => {
-    const n = chipCount(c);
-    if (!n) return true;
+    const els = indicators(c);
+    // Without identifiable indicators only "nothing attached" can be approved.
+    if (!els) return chipCount(c) === 0;
+    if (!els.length) return true;
     reconcile();
-    return Boolean(approval && !approval.tainted && n <= approval.ceiling);
+    const owned = deliveries.flatMap((d) => d.slots.flatMap((s) => (s.el ? [s.el] : [])));
+    return els.every((el) => owned.some((o) => o === el || o.contains(el)));
   };
-  let foreignBefore = false;
   // While a file review dialog is open (badge and popup show "review").
   let fileReview = false;
   // A file review dialog cancels its attempt whenever it is closed without an action.
@@ -336,6 +347,13 @@ export function installProtection(adapter: SiteAdapter, initial: Settings) {
     if (!ready) return explain();
     if (!settings.enabled) return;
     if (uncertain) {
+      // A send-like control we cannot single out: unknown attachments still block it.
+      if (chipCount(c) > 0 && !attachmentsApproved(c)) {
+        stop();
+        if (!(review && matches(review)))
+          warn({ decision: 'BLOCK', findings: [], reason: 'attachments' }, c);
+        return;
+      }
       if (assessDemo(text, settings.terms).findings.length) explain();
       return;
     }
@@ -383,6 +401,29 @@ export function installProtection(adapter: SiteAdapter, initial: Settings) {
     if (review && matches(review)) return;
     warn(result, c);
   };
+  type Key = Parameters<typeof t>[0];
+  /** What this file's review means for delivery: which copy goes, in what form, or nothing. */
+  const copyLine = (item: ReviewItem): string[] => {
+    if (item.status === 'clean' && item.scanComplete) return [t('copyOriginal')];
+    const kind = t(`fmt_${item.format}` as Key) ?? item.format;
+    if (item.copy) {
+      const { file, format, fidelity, changes } = item.copy;
+      return [
+        `${t('copyAttaches')} ${file.name} (${t(`fmt_${format}` as Key)}, ${t(`fid_${fidelity}` as Key)})`,
+        ...changes.map((c) => t(`change_${c}` as Key)),
+      ];
+    }
+    if (item.text === undefined) return [t('copyNotAttached')];
+    const why = item.copyLimit
+      ? `${t('copyNone').replace('{format}', kind)}: ${t(`limit_${item.copyLimit}` as Key)}`
+      : '';
+    return [
+      why,
+      item.textCopy
+        ? t('copyTextOnly').replace('{name}', item.textCopy.name)
+        : t('copyNotAttached'),
+    ];
+  };
   const describe = (item: ReviewItem) => {
     const counts = new Map<string, number>();
     for (const f of item.findings) counts.set(f.type, (counts.get(f.type) ?? 0) + 1);
@@ -399,43 +440,31 @@ export function installProtection(adapter: SiteAdapter, initial: Settings) {
               : t('fileNoFindings'),
             item.findings.some((f) => f.origin === 'name') ? t('fileNameSensitive') : '',
             item.scanComplete ? '' : reason,
-            (item.status !== 'clean' || !item.scanComplete) &&
-            !item.sanitized &&
-            item.text !== undefined
-              ? t('fileReason_sanitize_failed')
-              : '',
+            ...copyLine(item),
           ];
     return `${item.name}: ${parts.filter(Boolean).join(' · ')}`;
   };
   const gate = createAttachmentGate({
     active: () => !disposed && (!ready || settings.enabled),
     terms: () => settings.terms,
+    copy: isolatedCopy,
     report,
     delivering: () => {
-      // Indicators present before this delivery that no approval covers stay unapproved after it.
+      // Indicators already present can never be approved by this delivery.
       const c = adapter.composer();
-      reconcile();
-      foreignBefore = Boolean(
-        c && chipCount(c) > (approval && !approval.tainted ? approval.ceiling : 0),
-      );
+      indicatorsBefore = new Set(c ? (indicators(c) ?? []) : []);
     },
-    delivered: () => {
+    delivered: (files) => {
       const c = adapter.composer();
       if (!c) return; // no recognized composer: nothing to approve, sends are guarded anyway
-      const n = chipCount(c);
-      const now = Date.now();
-      const foreign = foreignBefore;
-      approval = {
+      reconcile();
+      deliveries.push({
         composer: c,
         route: location.href,
         revision,
-        ceiling: n,
-        open: true,
-        openedAt: now,
-        stableAt: now,
-        last: n,
-        tainted: foreign || Boolean(approval?.tainted),
-      };
+        before: indicatorsBefore,
+        slots: files.map((f) => ({ name: f.name, spent: false })),
+      });
     },
     notify: (kind) => {
       const c = adapter.composer();
@@ -463,11 +492,19 @@ export function installProtection(adapter: SiteAdapter, initial: Settings) {
           close();
           fn();
         });
+      const native = items.some((i) => i.copy);
+      const text = items.some((i) => !i.copy && i.textCopy);
       closeDialog = showWarning(
         { decision: blocked ? 'BLOCK' : 'WARN', findings: [], reason },
         {
           close,
           sanitize: act(actions.sanitize),
+          textOnly: act(actions.textOnly),
+          textOnlyLabel: native ? 'attachWithText' : 'attachTextCopy',
+          sanitizeNotes: [
+            ...(native ? (['fileCopyNote'] as const) : []),
+            ...(text ? (['fileSanitizedNote'] as const) : []),
+          ],
           proceed: act(actions.attachAnyway),
           proceedLabel: 'attachAnyway',
         },

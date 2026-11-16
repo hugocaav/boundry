@@ -1,26 +1,42 @@
 import type { SensitiveFinding } from '../core/types';
 import type { ActivityEvent } from '../activity';
-import { inspectFile, sanitizedCopy } from './inspect';
+import type { CopyLimit, NativeCopy } from './copy';
+import { inspectFile, nativeCopy, sanitizedCopy } from './inspect';
 import { LIMITS } from './limits';
 import type { FileInspection } from './types';
 
-/** One reviewed file plus, when it could be built and verified, its sanitized replacement. */
+/** One reviewed file plus what could replace it: a verified same-format copy, or else a
+ * text-only rendition, which is only ever delivered by its own explicitly labelled action. */
 export interface ReviewItem extends FileInspection {
-  sanitized?: File;
+  copy?: NativeCopy;
+  /** Why there is no same-format copy. */
+  copyLimit?: CopyLimit;
+  textCopy?: File;
+}
+export interface ReviewActions {
+  cancel(): void;
+  /** Clean originals plus same-format copies; files without one are left out. */
+  sanitize?(): void;
+  /** As sanitize, plus text-only copies for files that have no same-format copy. */
+  textOnly?(): void;
+  attachAnyway?(): void;
 }
 export interface GateDeps {
   /** False only when protection is switched off. While settings load, files are still inspected. */
   active(): boolean;
   terms(): readonly string[];
   notify(kind: 'checking' | 'clean' | 'busy' | 'done'): void;
-  review(
-    items: ReviewItem[],
-    actions: { cancel(): void; sanitize?(): void; attachAnyway?(): void },
-  ): void;
+  review(items: ReviewItem[], actions: ReviewActions): void;
+  /** Builds a verified copy (in an isolated, terminable context in the extension). */
+  copy?(
+    item: FileInspection,
+    terms: readonly string[],
+    signal: AbortSignal,
+  ): ReturnType<typeof nativeCopy>;
   report(event: ActivityEvent, findings: SensitiveFinding[]): void;
   /** Called immediately before approved files are handed to the page, and right after. */
-  delivering(): void;
-  delivered(): void;
+  delivering(files: File[]): void;
+  delivered(files: File[]): void;
 }
 
 /**
@@ -34,6 +50,7 @@ export function createAttachmentGate(deps: GateDeps) {
   const held = new WeakSet<HTMLInputElement>(); // inputs whose 'change' follows a quarantined 'input'
   let busy = false;
   let attempt = 0;
+  let abort = new AbortController(); // cancels the current attempt's isolated copy jobs
   const stop = (event: Event) => {
     event.preventDefault();
     event.stopImmediatePropagation();
@@ -61,6 +78,8 @@ export function createAttachmentGate(deps: GateDeps) {
     }
     busy = true;
     const id = ++attempt;
+    abort = new AbortController();
+    const signal = abort.signal;
     const route = location.href;
     let settled = false;
     // Delivery is bound to this attempt: a newer attempt, navigation, removed target or switching
@@ -75,9 +94,9 @@ export function createAttachmentGate(deps: GateDeps) {
         !(target instanceof Node && !target.isConnected) &&
         deps.active();
       if (current && files.length) {
-        deps.delivering();
+        deps.delivering(files);
         deliver(files);
-        deps.delivered();
+        deps.delivered(files);
       }
     };
     deps.notify('checking');
@@ -96,39 +115,55 @@ export function createAttachmentGate(deps: GateDeps) {
           });
       else for (const f of list) items.push(await inspectFile(f, deps.terms()));
       if (id !== attempt) return;
-      deps.notify('done');
-      if (items.every((i) => i.status === 'clean' && i.scanComplete)) {
+      const original = (i: ReviewItem) => i.status === 'clean' && i.scanComplete;
+      if (items.every(original)) {
+        deps.notify('done');
         settle(items.map((i) => i.file));
         deps.notify('clean');
         return;
       }
       for (const i of items) {
-        if (
-          !(i.status === 'clean' && i.scanComplete) &&
-          i.text !== undefined &&
-          i.status !== 'error'
-        ) {
-          const copy = sanitizedCopy(i, deps.terms());
-          if (copy) i.sanitized = copy;
+        if (original(i) || i.text === undefined || i.status === 'error') continue;
+        // A verified same-format copy first; a text-only rendition only when there is none.
+        const r = await (deps.copy ?? nativeCopy)(i, deps.terms(), signal);
+        if (id !== attempt) return;
+        if ('copy' in r) i.copy = r.copy;
+        else {
+          i.copyLimit = r.limit;
+          const text = sanitizedCopy(i, deps.terms());
+          if (text) i.textCopy = text;
         }
+      }
+      if (id !== attempt) return;
+      deps.notify('done');
+      for (const i of items) {
         // One count per file: its original was withheld (blocked, uninspectable or only partly
         // inspected), or it is complete with review-level findings awaiting the user's choice.
         if (i.status === 'warning' && i.scanComplete) deps.report('warned', i.findings);
-        else if (!(i.status === 'clean' && i.scanComplete)) deps.report('fileBlocked', i.findings);
+        else if (!original(i)) deps.report('fileBlocked', i.findings);
       }
-      const original = (i: ReviewItem) => i.status === 'clean' && i.scanComplete;
-      const sanitize = items.some((i) => i.sanitized)
-        ? () => {
-            deps.report(
-              'redacted',
-              items.flatMap((i) => (i.sanitized ? i.findings : [])),
-            );
-            // Files that could neither be delivered as-is nor sanitized are dropped, never sent raw.
-            settle(
-              items.flatMap((i) => (original(i) ? [i.file] : i.sanitized ? [i.sanitized] : [])),
-            );
-          }
-        : undefined;
+      // Each action delivers exactly what the review lists for it; files with no copy for that
+      // action are left out, never sent raw.
+      const deliverWith = (text: boolean) => () => {
+        const copies = items.filter((i) => i.copy || (text && i.textCopy));
+        deps.report(
+          'redacted',
+          copies.flatMap((i) => i.findings),
+        );
+        settle(
+          items.flatMap((i) =>
+            original(i)
+              ? [i.file]
+              : i.copy
+                ? [i.copy.file]
+                : text && i.textCopy
+                  ? [i.textCopy]
+                  : [],
+          ),
+        );
+      };
+      const sanitize = items.some((i) => i.copy) ? deliverWith(false) : undefined;
+      const textOnly = items.some((i) => !i.copy && i.textCopy) ? deliverWith(true) : undefined;
       // Originals with findings may go only when every finding is review-level and the whole file
       // was inspected; BLOCK findings, partial or failed inspection never offer "attach anyway".
       const attachAnyway = items.every(
@@ -142,7 +177,7 @@ export function createAttachmentGate(deps: GateDeps) {
             settle(items.map((i) => i.file));
           }
         : undefined;
-      deps.review(items, { cancel: () => settle(), sanitize, attachAnyway });
+      deps.review(items, { cancel: () => settle(), sanitize, textOnly, attachAnyway });
     })().catch(() => settle());
   }
 
@@ -219,6 +254,7 @@ export function createAttachmentGate(deps: GateDeps) {
     },
     /** Abandon any in-flight attempt (settings change, page teardown): nothing is delivered. */
     reset() {
+      abort.abort();
       attempt++;
       busy = false;
     },

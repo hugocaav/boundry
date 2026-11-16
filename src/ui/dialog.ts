@@ -10,6 +10,11 @@ export interface WarningActions {
   proceedLabel?: 'proceed' | 'attachAnyway';
   /** Attach verified sanitized copies of reviewed files (file dialogs only). */
   sanitize?(): void;
+  /** Attach text-only copies for files without a same-format copy (explicitly chosen). */
+  textOnly?(): void;
+  textOnlyLabel?: 'attachTextCopy' | 'attachWithText';
+  /** What the copies are: same-format copies, text-only renditions, or both. */
+  sanitizeNotes?: ('fileCopyNote' | 'fileSanitizedNote')[];
 }
 /** `lines` replaces the category list with one localized line per reviewed file. */
 export function showWarning(
@@ -115,7 +120,9 @@ export function showWarning(
   for (const line of lines ?? []) list.append(el('li', line));
   if (list.childElementCount) dialog.append(list);
   if (actions.redact) dialog.append(el('p', () => t('redaction'), 'note'));
-  if (actions.sanitize) dialog.append(el('p', () => t('fileSanitizedNote'), 'note'));
+  if (actions.sanitize || actions.textOnly)
+    for (const note of actions.sanitizeNotes ?? ['fileSanitizedNote'])
+      dialog.append(el('p', () => t(note), 'note'));
   const buttons = document.createElement('div');
   buttons.className = 'actions';
   const addButton = (key: Parameters<typeof t>[0], action: () => void, primary = false) => {
@@ -128,6 +135,8 @@ export function showWarning(
   if (actions.edit) addButton('edit', actions.edit);
   if (actions.redact) addButton('redact', actions.redact, true);
   if (actions.sanitize) addButton('attachSanitized', actions.sanitize, true);
+  if (actions.textOnly)
+    addButton(actions.textOnlyLabel ?? 'attachTextCopy', actions.textOnly, !actions.sanitize);
   if (actions.proceed) addButton(actions.proceedLabel ?? 'proceed', actions.proceed);
   dialog.append(buttons);
   const render = () => {

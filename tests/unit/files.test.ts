@@ -415,7 +415,9 @@ describe('hidden content (security review)', () => {
       [],
     );
     expect(r.status).toBe('blocked');
-    expect(r.text).toContain('## Links');
+    // Scanned as hidden content; link targets are not document text and never enter a text copy.
+    expect(r.findings).toMatchObject([{ type: 'token', origin: 'hidden' }]);
+    expect(r.text).toBe('see link');
   });
   it('ordinary documents stay clean despite attribute scanning', async () => {
     const r = await inspectFile(

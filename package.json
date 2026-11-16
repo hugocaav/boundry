@@ -1,6 +1,6 @@
 {
   "name": "boundry",
-  "version": "0.4.4",
+  "version": "0.5.0",
   "private": true,
   "type": "module",
   "description": "Boundry: local sensitive-data checks for AI chat sites",
@@ -41,6 +41,7 @@
     "wxt": "0.21.4"
   },
   "dependencies": {
+    "@cantoo/pdf-lib": "2.11.1",
     "fflate": "0.8.3",
     "pdfjs-dist": "6.4.299"
   }

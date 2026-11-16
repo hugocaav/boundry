@@ -1,5 +1,6 @@
 // Synthetic document builders for tests and the demo. Every value is fictional.
 import { strToU8, zipSync, type Zippable } from 'fflate';
+import { makeDeck, makeWorkbook } from './office';
 
 const pdfString = (s: string) => `(${s.replace(/[\\()]/g, (c) => `\\${c}`)})`;
 
@@ -159,59 +160,14 @@ export function makeDocx(o: DocxOptions): Uint8Array {
 }
 
 /** Excel workbook with one sheet; strings go through sharedStrings.xml, numbers stay numeric. */
-export function makeXlsx(rows: (string | number)[][]): Uint8Array {
-  const shared: string[] = [];
-  const cells = rows
-    .map(
-      (row, r) =>
-        `<row r="${r + 1}">${row
-          .map((v, c) => {
-            const ref = `${String.fromCharCode(65 + c)}${r + 1}`;
-            if (typeof v === 'number') return `<c r="${ref}"><v>${v}</v></c>`;
-            shared.push(v);
-            return `<c r="${ref}" t="s"><v>${shared.length - 1}</v></c>`;
-          })
-          .join('')}</row>`,
-    )
-    .join('');
-  return zipSync({
-    '[Content_Types].xml': strToU8(
-      `${head}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>`,
-    ),
-    'xl/workbook.xml': strToU8(
-      `${head}<workbook><sheets><sheet name="Customers" sheetId="1"/></sheets></workbook>`,
-    ),
-    'xl/sharedStrings.xml': strToU8(
-      `${head}<sst>${shared.map((s) => `<si><t xml:space="preserve">${xml(s)}</t></si>`).join('')}</sst>`,
-    ),
-    'xl/worksheets/sheet1.xml': strToU8(
-      `${head}<worksheet><sheetData>${cells}</sheetData></worksheet>`,
-    ),
-  });
-}
+export const makeXlsx = (rows: (string | number)[][]): Uint8Array =>
+  makeWorkbook({ sheets: [{ name: 'Customers', rows }] });
 
 /** PowerPoint deck: slide texts plus optional speaker notes for slide 1. */
-export function makePptx(slides: string[][], notes?: string): Uint8Array {
-  const A = 'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"';
-  const shape = (lines: string[]) =>
-    lines.map((l) => `<a:p><a:r><a:t>${xml(l)}</a:t></a:r></a:p>`).join('');
-  const files: Zippable = {
-    '[Content_Types].xml': strToU8(
-      `${head}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>`,
-    ),
-    'ppt/presentation.xml': strToU8(`${head}<p:presentation xmlns:p="p"/>`),
-  };
-  slides.forEach((lines, i) => {
-    files[`ppt/slides/slide${i + 1}.xml`] = strToU8(
-      `${head}<p:sld ${A}><p:txBody>${shape(lines)}</p:txBody></p:sld>`,
-    );
+export const makePptx = (slides: string[][], notes?: string): Uint8Array =>
+  makeDeck({
+    slides: slides.map((lines, i) => ({ shapes: [lines], notes: i ? undefined : notes })),
   });
-  if (notes)
-    files['ppt/notesSlides/notesSlide1.xml'] = strToU8(
-      `${head}<p:notes ${A}>${shape([notes])}</p:notes>`,
-    );
-  return zipSync(files);
-}
 
 /** The synthetic content used in the security demo and exfiltration tests. */
 export const DEMO_LINES = [

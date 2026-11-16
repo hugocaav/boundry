@@ -68,12 +68,18 @@ export function assessDemo(text: string, terms: readonly string[] = []): Assessm
         /* A dotted identifier is not necessarily a JWT. */
       }
     }
-    const excluded = [
-      ...text.matchAll(
-        /https?:\/\/[^\s<>"']+|\[REDACTED_[A-Z_]+\]|\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi,
-      ),
-    ].map((m) => [m.index, m.index + m[0].length]);
-    for (const m of text.matchAll(/[A-Za-z0-9_+/=~-]{24,}/g)) {
+    const excluded = [...text.matchAll(/https?:\/\/[^\s<>"']+|\[REDACTED_[A-Z_]+\]/gi)].map((m) => [
+      m.index,
+      m.index + m[0].length,
+    ]);
+    // GUIDs are identifiers, not secrets, also when embedded in a longer name such as Office's
+    // sensitivity-label properties "MSIP_Label_<GUID>_Enabled". They are masked (offsets kept), so
+    // only what surrounds them is judged; a random secret next to a GUID is still found.
+    const masked = text.replace(
+      /(?<![0-9a-f])[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?![0-9a-f])/gi,
+      (g) => ' '.repeat(g.length),
+    );
+    for (const m of masked.matchAll(/[A-Za-z0-9_+/=~-]{24,}/g)) {
       const value = m[0];
       if (
         !/[A-Z]/.test(value) ||

@@ -1,10 +1,34 @@
 import { defineConfig } from 'vite';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
+import { inflateSync, strFromU8, unzipSync } from 'fflate';
 import { scenarios } from './scenarios.ts';
 
 // Synthetic values used by the demo files; the receiver reports whether any of them arrived.
 const DEMO_SECRETS = ['123-45-6789', 'jane.smith@example.com', 'BOUNDRY_TEST_TOKEN_DEMO123456'];
+// Office files are zip packages and PDF streams are compressed: look inside, or a compressed
+// value would merely look absent.
+const readable = (body: Buffer) => {
+  try {
+    if (body[0] === 0x50 && body[1] === 0x4b)
+      return Object.values(unzipSync(body))
+        .map((part) => strFromU8(part))
+        .join('\n');
+    if (body.subarray(0, 1024).toString('latin1').includes('%PDF-'))
+      return [...body.toString('latin1').matchAll(/stream\r?\n([\s\S]*?)endstream/g)]
+        .map((m) => {
+          try {
+            return strFromU8(inflateSync(Buffer.from(m[1]!, 'latin1')), true);
+          } catch {
+            return m[1]!;
+          }
+        })
+        .join('\n');
+  } catch {
+    /* not readable: the raw bytes are checked below */
+  }
+  return body.toString('utf8');
+};
 
 // Intentionally dumb receiver: extension blocking must happen BEFORE this endpoint.
 export default defineConfig({
@@ -55,7 +79,7 @@ export default defineConfig({
               name: name.slice(0, 200),
               bytes: body.length,
               sha256: createHash('sha256').update(body).digest('hex'),
-              secrets: DEMO_SECRETS.filter((s) => body.includes(s)),
+              secrets: DEMO_SECRETS.filter((s) => body.includes(s) || readable(body).includes(s)),
             };
             uploads = [...uploads, row].slice(-50);
             res.end(JSON.stringify(row));

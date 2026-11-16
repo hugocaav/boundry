@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-11-11T18:31:30.085Z",
+  "generatedAt": "2026-11-16T19:01:16.597Z",
   "unitAndIntegration": {
-    "total": 440,
-    "passed": 440,
+    "total": 549,
+    "passed": 549,
     "failed": 0,
     "suites": [
       {
@@ -24,9 +24,33 @@
         "failed": 0
       },
       {
+        "suite": "tests/unit/docx.test.ts",
+        "total": 32,
+        "passed": 32,
+        "failed": 0
+      },
+      {
         "suite": "tests/unit/files.test.ts",
         "total": 65,
         "passed": 65,
+        "failed": 0
+      },
+      {
+        "suite": "tests/unit/package.test.ts",
+        "total": 25,
+        "passed": 25,
+        "failed": 0
+      },
+      {
+        "suite": "tests/unit/pdf-copy.test.ts",
+        "total": 10,
+        "passed": 10,
+        "failed": 0
+      },
+      {
+        "suite": "tests/unit/pptx.test.ts",
+        "total": 8,
+        "passed": 8,
         "failed": 0
       },
       {
@@ -48,21 +72,33 @@
         "failed": 0
       },
       {
+        "suite": "tests/unit/structured.test.ts",
+        "total": 18,
+        "passed": 18,
+        "failed": 0
+      },
+      {
         "suite": "tests/unit/v03.test.ts",
         "total": 32,
         "passed": 32,
+        "failed": 0
+      },
+      {
+        "suite": "tests/unit/xlsx.test.ts",
+        "total": 16,
+        "passed": 16,
         "failed": 0
       }
     ]
   },
   "browser": {
-    "executed": 88,
-    "passed": 88,
+    "executed": 104,
+    "passed": 104,
     "failed": 0,
     "skipped": 0,
     "flaky": 0,
-    "durationMs": 166854.587,
-    "startedAt": "2026-11-11T18:28:41.978Z",
+    "durationMs": 213613.216,
+    "startedAt": "2026-11-16T18:57:41.824Z",
     "engine": "Playwright bundled Chromium, actual unpacked MV3 extension"
   },
   "note": "Local controlled demo integration only. ChatGPT probe is separately recorded; not a passed provider test."
