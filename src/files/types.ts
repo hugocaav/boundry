@@ -14,6 +14,7 @@ export type FileReason =
   | 'timeout'
   | 'error'
   // Partial inspection: text was read, but part of the original could not be.
+  | 'preview' // only a thumbnail picture and/or printer settings (copies drop them)
   | 'images'
   | 'embedded'
   | 'macros'

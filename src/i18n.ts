@@ -155,6 +155,8 @@ const en = {
   fileReason_malformed: 'damaged or invalid file',
   fileReason_timeout: 'inspection took too long',
   fileReason_error: 'inspection failed',
+  fileReason_preview:
+    'its text was inspected, but its preview picture or printer settings cannot be (a copy leaves them out)',
   fileReason_images: 'contains images that cannot be inspected',
   fileReason_embedded: 'contains embedded files or objects that cannot be inspected',
   fileReason_macros: 'contains macros',
@@ -323,6 +325,8 @@ const es: typeof en = {
   fileReason_malformed: 'archivo dañado o no válido',
   fileReason_timeout: 'la revisión tardó demasiado',
   fileReason_error: 'la revisión falló',
+  fileReason_preview:
+    'su texto se revisó, pero su imagen de vista previa o su configuración de impresora no se pueden revisar (una copia las omite)',
   fileReason_images: 'contiene imágenes que no se pueden revisar',
   fileReason_embedded: 'contiene archivos u objetos incrustados que no se pueden revisar',
   fileReason_macros: 'contiene macros',
