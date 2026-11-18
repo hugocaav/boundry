@@ -1,0 +1,1298 @@
+[
+  {
+    "id": "DOCX-01",
+    "expected": [
+      "email"
+    ],
+    "actual": [
+      "email"
+    ],
+    "expectedPolicy": "WARN",
+    "actualPolicy": "WARN",
+    "scanComplete": false,
+    "reason": "preview",
+    "pass": true
+  },
+  {
+    "id": "DOCX-02",
+    "expected": [
+      "email",
+      "phone"
+    ],
+    "actual": [
+      "email",
+      "phone"
+    ],
+    "expectedPolicy": "WARN",
+    "actualPolicy": "WARN",
+    "scanComplete": false,
+    "reason": "preview",
+    "pass": true
+  },
+  {
+    "id": "DOCX-03",
+    "expected": [
+      "phone"
+    ],
+    "actual": [
+      "phone"
+    ],
+    "expectedPolicy": "WARN",
+    "actualPolicy": "WARN",
+    "scanComplete": false,
+    "reason": "preview",
+    "pass": true
+  },
+  {
+    "id": "DOCX-04",
+    "expected": [
+      "email"
+    ],
+    "actual": [
+      "email"
+    ],
+    "expectedPolicy": "WARN",
+    "actualPolicy": "WARN",
+    "scanComplete": false,
+    "reason": "preview",
+    "pass": true
+  },
+  {
+    "id": "DOCX-05",
+    "expected": [
+      "payment_card"
+    ],
+    "actual": [
+      "payment_card"
+    ],
+    "expectedPolicy": "BLOCK",
+    "actualPolicy": "BLOCK",
+    "scanComplete": false,
+    "reason": "preview",
+    "pass": true
+  },
+  {
+    "id": "DOCX-06",
+    "expected": [
+      "email"
+    ],
+    "actual": [
+      "email"
+    ],
+    "expectedPolicy": "WARN",
+    "actualPolicy": "WARN",
+    "scanComplete": false,
+    "reason": "preview",
+    "pass": true
+  },
+  {
+    "id": "DOCX-07",
+    "expected": [],
+    "actual": [],
+    "expectedPolicy": "ALLOW",
+    "actualPolicy": "ALLOW",
+    "scanComplete": false,
+    "reason": "preview",
+    "pass": true
+  },
+  {
+    "id": "DOCX-08",
+    "expected": [],
+    "actual": [],
+    "expectedPolicy": "ALLOW",
+    "actualPolicy": "ALLOW",
+    "scanComplete": false,
+    "reason": "preview",
+    "pass": true
+  },
+  {
+    "id": "DOCX-09",
+    "expected": [],
+    "actual": [],
+    "expectedPolicy": "ALLOW",
+    "actualPolicy": "ALLOW",
+    "scanComplete": false,
+    "reason": "preview",
+    "pass": true
+  },
+  {
+    "id": "DOCX-10",
+    "expected": [
+      "password"
+    ],
+    "actual": [
+      "password"
+    ],
+    "expectedPolicy": "BLOCK",
+    "actualPolicy": "BLOCK",
+    "scanComplete": false,
+    "reason": "preview",
+    "pass": true
+  },
+  {
+    "id": "DOCX-11",
+    "expected": [
+      "email"
+    ],
+    "actual": [
+      "email"
+    ],
+    "expectedPolicy": "WARN",
+    "actualPolicy": "WARN",
+    "scanComplete": false,
+    "reason": "images",
+    "pass": true
+  },
+  {
+    "id": "PDF-01",
+    "expected": [
+      "email"
+    ],
+    "actual": [
+      "email"
+    ],
+    "expectedPolicy": "WARN",
+    "actualPolicy": "WARN",
+    "scanComplete": true,
+    "reason": null,
+    "pass": true
+  },
+  {
+    "id": "PDF-02",
+    "expected": [
+      "email",
+      "phone"
+    ],
+    "actual": [
+      "email",
+      "phone"
+    ],
+    "expectedPolicy": "WARN",
+    "actualPolicy": "WARN",
+    "scanComplete": true,
+    "reason": null,
+    "pass": true
+  },
+  {
+    "id": "PDF-03",
+    "expected": [
+      "phone"
+    ],
+    "actual": [
+      "phone"
+    ],
+    "expectedPolicy": "WARN",
+    "actualPolicy": "WARN",
+    "scanComplete": true,
+    "reason": null,
+    "pass": true
+  },
+  {
+    "id": "PDF-04",
+    "expected": [
+      "email"
+    ],
+    "actual": [
+      "email"
+    ],
+    "expectedPolicy": "WARN",
+    "actualPolicy": "WARN",
+    "scanComplete": true,
+    "reason": null,
+    "pass": true
+  },
+  {
+    "id": "PDF-05",
+    "expected": [
+      "payment_card"
+    ],
+    "actual": [
+      "payment_card"
+    ],
+    "expectedPolicy": "BLOCK",
+    "actualPolicy": "BLOCK",
+    "scanComplete": true,
+    "reason": null,
+    "pass": true
+  },
+  {
+    "id": "PDF-06",
+    "expected": [
+      "email"
+    ],
+    "actual": [
+      "email"
+    ],
+    "expectedPolicy": "WARN",
+    "actualPolicy": "WARN",
+    "scanComplete": true,
+    "reason": null,
+    "pass": true
+  },
+  {
+    "id": "PDF-07",
+    "expected": [],
+    "actual": [],
+    "expectedPolicy": "ALLOW",
+    "actualPolicy": "ALLOW",
+    "scanComplete": true,
+    "reason": null,
+    "pass": true
+  },
+  {
+    "id": "PDF-08",
+    "expected": [],
+    "actual": [],
+    "expectedPolicy": "ALLOW",
+    "actualPolicy": "ALLOW",
+    "scanComplete": true,
+    "reason": null,
+    "pass": true
+  },
+  {
+    "id": "PDF-09",
+    "expected": [],
+    "actual": [],
+    "expectedPolicy": "ALLOW",
+    "actualPolicy": "ALLOW",
+    "scanComplete": true,
+    "reason": null,
+    "pass": true
+  },
+  {
+    "id": "PDF-10",
+    "expected": [
+      "password"
+    ],
+    "actual": [
+      "password"
+    ],
+    "expectedPolicy": "BLOCK",
+    "actualPolicy": "BLOCK",
+    "scanComplete": true,
+    "reason": null,
+    "pass": true
+  },
+  {
+    "id": "PDF-11",
+    "expected": [
+      "email"
+    ],
+    "actual": [
+      "email"
+    ],
+    "expectedPolicy": "WARN",
+    "actualPolicy": "WARN",
+    "scanComplete": true,
+    "reason": null,
+    "pass": true
+  },
+  {
+    "id": "XLSX-01",
+    "expected": [
+      "email"
+    ],
+    "actual": [
+      "email"
+    ],
+    "expectedPolicy": "WARN",
+    "actualPolicy": "WARN",
+    "scanComplete": true,
+    "reason": null,
+    "pass": true
+  },
+  {
+    "id": "XLSX-02",
+    "expected": [
+      "email",
+      "phone"
+    ],
+    "actual": [
+      "email",
+      "phone"
+    ],
+    "expectedPolicy": "WARN",
+    "actualPolicy": "WARN",
+    "scanComplete": true,
+    "reason": null,
+    "pass": true
+  },
+  {
+    "id": "XLSX-03",
+    "expected": [
+      "phone"
+    ],
+    "actual": [
+      "phone"
+    ],
+    "expectedPolicy": "WARN",
+    "actualPolicy": "WARN",
+    "scanComplete": true,
+    "reason": null,
+    "pass": true
+  },
+  {
+    "id": "XLSX-04",
+    "expected": [
+      "email"
+    ],
+    "actual": [
+      "email"
+    ],
+    "expectedPolicy": "WARN",
+    "actualPolicy": "WARN",
+    "scanComplete": true,
+    "reason": null,
+    "pass": true
+  },
+  {
+    "id": "XLSX-05",
+    "expected": [
+      "payment_card"
+    ],
+    "actual": [
+      "payment_card"
+    ],
+    "expectedPolicy": "BLOCK",
+    "actualPolicy": "BLOCK",
+    "scanComplete": true,
+    "reason": null,
+    "pass": true
+  },
+  {
+    "id": "XLSX-06",
+    "expected": [
+      "email"
+    ],
+    "actual": [
+      "email"
+    ],
+    "expectedPolicy": "WARN",
+    "actualPolicy": "WARN",
+    "scanComplete": true,
+    "reason": null,
+    "pass": true
+  },
+  {
+    "id": "XLSX-07",
+    "expected": [],
+    "actual": [],
+    "expectedPolicy": "ALLOW",
+    "actualPolicy": "ALLOW",
+    "scanComplete": true,
+    "reason": null,
+    "pass": true
+  },
+  {
+    "id": "XLSX-08",
+    "expected": [],
+    "actual": [],
+    "expectedPolicy": "ALLOW",
+    "actualPolicy": "ALLOW",
+    "scanComplete": true,
+    "reason": null,
+    "pass": true
+  },
+  {
+    "id": "XLSX-09",
+    "expected": [],
+    "actual": [],
+    "expectedPolicy": "ALLOW",
+    "actualPolicy": "ALLOW",
+    "scanComplete": true,
+    "reason": null,
+    "pass": true
+  },
+  {
+    "id": "XLSX-10",
+    "expected": [
+      "password"
+    ],
+    "actual": [
+      "password"
+    ],
+    "expectedPolicy": "BLOCK",
+    "actualPolicy": "BLOCK",
+    "scanComplete": true,
+    "reason": null,
+    "pass": true
+  },
+  {
+    "id": "XLSX-11",
+    "expected": [
+      "email"
+    ],
+    "actual": [
+      "email"
+    ],
+    "expectedPolicy": "WARN",
+    "actualPolicy": "WARN",
+    "scanComplete": false,
+    "reason": "images",
+    "pass": true
+  },
+  {
+    "id": "PPTX-01",
+    "expected": [
+      "email"
+    ],
+    "actual": [
+      "email"
+    ],
+    "expectedPolicy": "WARN",
+    "actualPolicy": "WARN",
+    "scanComplete": false,
+    "reason": "preview",
+    "pass": true
+  },
+  {
+    "id": "PPTX-02",
+    "expected": [
+      "email",
+      "phone"
+    ],
+    "actual": [
+      "email",
+      "phone"
+    ],
+    "expectedPolicy": "WARN",
+    "actualPolicy": "WARN",
+    "scanComplete": false,
+    "reason": "preview",
+    "pass": true
+  },
+  {
+    "id": "PPTX-03",
+    "expected": [
+      "phone"
+    ],
+    "actual": [
+      "phone"
+    ],
+    "expectedPolicy": "WARN",
+    "actualPolicy": "WARN",
+    "scanComplete": false,
+    "reason": "preview",
+    "pass": true
+  },
+  {
+    "id": "PPTX-04",
+    "expected": [
+      "email"
+    ],
+    "actual": [
+      "email"
+    ],
+    "expectedPolicy": "WARN",
+    "actualPolicy": "WARN",
+    "scanComplete": false,
+    "reason": "preview",
+    "pass": true
+  },
+  {
+    "id": "PPTX-05",
+    "expected": [
+      "payment_card"
+    ],
+    "actual": [
+      "payment_card"
+    ],
+    "expectedPolicy": "BLOCK",
+    "actualPolicy": "BLOCK",
+    "scanComplete": false,
+    "reason": "preview",
+    "pass": true
+  },
+  {
+    "id": "PPTX-06",
+    "expected": [
+      "email"
+    ],
+    "actual": [
+      "email"
+    ],
+    "expectedPolicy": "WARN",
+    "actualPolicy": "WARN",
+    "scanComplete": false,
+    "reason": "preview",
+    "pass": true
+  },
+  {
+    "id": "PPTX-07",
+    "expected": [],
+    "actual": [],
+    "expectedPolicy": "ALLOW",
+    "actualPolicy": "ALLOW",
+    "scanComplete": false,
+    "reason": "preview",
+    "pass": true
+  },
+  {
+    "id": "PPTX-08",
+    "expected": [],
+    "actual": [],
+    "expectedPolicy": "ALLOW",
+    "actualPolicy": "ALLOW",
+    "scanComplete": false,
+    "reason": "preview",
+    "pass": true
+  },
+  {
+    "id": "PPTX-09",
+    "expected": [],
+    "actual": [],
+    "expectedPolicy": "ALLOW",
+    "actualPolicy": "ALLOW",
+    "scanComplete": false,
+    "reason": "preview",
+    "pass": true
+  },
+  {
+    "id": "PPTX-10",
+    "expected": [
+      "password"
+    ],
+    "actual": [
+      "password"
+    ],
+    "expectedPolicy": "BLOCK",
+    "actualPolicy": "BLOCK",
+    "scanComplete": false,
+    "reason": "preview",
+    "pass": true
+  },
+  {
+    "id": "PPTX-11",
+    "expected": [
+      "email"
+    ],
+    "actual": [
+      "email"
+    ],
+    "expectedPolicy": "WARN",
+    "actualPolicy": "WARN",
+    "scanComplete": false,
+    "reason": "images",
+    "pass": true
+  },
+  {
+    "id": "CSV-01",
+    "expected": [
+      "email"
+    ],
+    "actual": [
+      "email"
+    ],
+    "expectedPolicy": "WARN",
+    "actualPolicy": "WARN",
+    "scanComplete": true,
+    "reason": null,
+    "pass": true
+  },
+  {
+    "id": "CSV-02",
+    "expected": [
+      "email",
+      "phone"
+    ],
+    "actual": [
+      "email",
+      "phone"
+    ],
+    "expectedPolicy": "WARN",
+    "actualPolicy": "WARN",
+    "scanComplete": true,
+    "reason": null,
+    "pass": true
+  },
+  {
+    "id": "CSV-03",
+    "expected": [
+      "phone"
+    ],
+    "actual": [
+      "phone"
+    ],
+    "expectedPolicy": "WARN",
+    "actualPolicy": "WARN",
+    "scanComplete": true,
+    "reason": null,
+    "pass": true
+  },
+  {
+    "id": "CSV-04",
+    "expected": [
+      "email"
+    ],
+    "actual": [
+      "email"
+    ],
+    "expectedPolicy": "WARN",
+    "actualPolicy": "WARN",
+    "scanComplete": true,
+    "reason": null,
+    "pass": true
+  },
+  {
+    "id": "CSV-05",
+    "expected": [
+      "payment_card"
+    ],
+    "actual": [
+      "payment_card"
+    ],
+    "expectedPolicy": "BLOCK",
+    "actualPolicy": "BLOCK",
+    "scanComplete": true,
+    "reason": null,
+    "pass": true
+  },
+  {
+    "id": "CSV-06",
+    "expected": [
+      "email"
+    ],
+    "actual": [
+      "email"
+    ],
+    "expectedPolicy": "WARN",
+    "actualPolicy": "WARN",
+    "scanComplete": true,
+    "reason": null,
+    "pass": true
+  },
+  {
+    "id": "CSV-07",
+    "expected": [],
+    "actual": [],
+    "expectedPolicy": "ALLOW",
+    "actualPolicy": "ALLOW",
+    "scanComplete": true,
+    "reason": null,
+    "pass": true
+  },
+  {
+    "id": "CSV-08",
+    "expected": [],
+    "actual": [],
+    "expectedPolicy": "ALLOW",
+    "actualPolicy": "ALLOW",
+    "scanComplete": true,
+    "reason": null,
+    "pass": true
+  },
+  {
+    "id": "CSV-09",
+    "expected": [],
+    "actual": [],
+    "expectedPolicy": "ALLOW",
+    "actualPolicy": "ALLOW",
+    "scanComplete": true,
+    "reason": null,
+    "pass": true
+  },
+  {
+    "id": "CSV-10",
+    "expected": [
+      "password"
+    ],
+    "actual": [
+      "password"
+    ],
+    "expectedPolicy": "BLOCK",
+    "actualPolicy": "BLOCK",
+    "scanComplete": true,
+    "reason": null,
+    "pass": true
+  },
+  {
+    "id": "CSV-11",
+    "expected": [
+      "email"
+    ],
+    "actual": [
+      "email"
+    ],
+    "expectedPolicy": "WARN",
+    "actualPolicy": "WARN",
+    "scanComplete": true,
+    "reason": null,
+    "pass": true
+  },
+  {
+    "id": "JSON-01",
+    "expected": [
+      "email"
+    ],
+    "actual": [
+      "email"
+    ],
+    "expectedPolicy": "WARN",
+    "actualPolicy": "WARN",
+    "scanComplete": true,
+    "reason": null,
+    "pass": true
+  },
+  {
+    "id": "JSON-02",
+    "expected": [
+      "email",
+      "phone"
+    ],
+    "actual": [
+      "email",
+      "phone"
+    ],
+    "expectedPolicy": "WARN",
+    "actualPolicy": "WARN",
+    "scanComplete": true,
+    "reason": null,
+    "pass": true
+  },
+  {
+    "id": "JSON-03",
+    "expected": [
+      "phone"
+    ],
+    "actual": [
+      "phone"
+    ],
+    "expectedPolicy": "WARN",
+    "actualPolicy": "WARN",
+    "scanComplete": true,
+    "reason": null,
+    "pass": true
+  },
+  {
+    "id": "JSON-04",
+    "expected": [
+      "email"
+    ],
+    "actual": [
+      "email"
+    ],
+    "expectedPolicy": "WARN",
+    "actualPolicy": "WARN",
+    "scanComplete": true,
+    "reason": null,
+    "pass": true
+  },
+  {
+    "id": "JSON-05",
+    "expected": [
+      "payment_card"
+    ],
+    "actual": [
+      "payment_card"
+    ],
+    "expectedPolicy": "BLOCK",
+    "actualPolicy": "BLOCK",
+    "scanComplete": true,
+    "reason": null,
+    "pass": true
+  },
+  {
+    "id": "JSON-06",
+    "expected": [
+      "email"
+    ],
+    "actual": [
+      "email"
+    ],
+    "expectedPolicy": "WARN",
+    "actualPolicy": "WARN",
+    "scanComplete": true,
+    "reason": null,
+    "pass": true
+  },
+  {
+    "id": "JSON-07",
+    "expected": [],
+    "actual": [],
+    "expectedPolicy": "ALLOW",
+    "actualPolicy": "ALLOW",
+    "scanComplete": true,
+    "reason": null,
+    "pass": true
+  },
+  {
+    "id": "JSON-08",
+    "expected": [],
+    "actual": [],
+    "expectedPolicy": "ALLOW",
+    "actualPolicy": "ALLOW",
+    "scanComplete": true,
+    "reason": null,
+    "pass": true
+  },
+  {
+    "id": "JSON-09",
+    "expected": [],
+    "actual": [],
+    "expectedPolicy": "ALLOW",
+    "actualPolicy": "ALLOW",
+    "scanComplete": true,
+    "reason": null,
+    "pass": true
+  },
+  {
+    "id": "JSON-10",
+    "expected": [
+      "password"
+    ],
+    "actual": [
+      "password"
+    ],
+    "expectedPolicy": "BLOCK",
+    "actualPolicy": "BLOCK",
+    "scanComplete": true,
+    "reason": null,
+    "pass": true
+  },
+  {
+    "id": "JSON-11",
+    "expected": [
+      "email"
+    ],
+    "actual": [
+      "email"
+    ],
+    "expectedPolicy": "WARN",
+    "actualPolicy": "WARN",
+    "scanComplete": true,
+    "reason": null,
+    "pass": true
+  },
+  {
+    "id": "JSONL-01",
+    "expected": [
+      "email"
+    ],
+    "actual": [
+      "email"
+    ],
+    "expectedPolicy": "WARN",
+    "actualPolicy": "WARN",
+    "scanComplete": true,
+    "reason": null,
+    "pass": true
+  },
+  {
+    "id": "JSONL-02",
+    "expected": [
+      "email",
+      "phone"
+    ],
+    "actual": [
+      "email",
+      "phone"
+    ],
+    "expectedPolicy": "WARN",
+    "actualPolicy": "WARN",
+    "scanComplete": true,
+    "reason": null,
+    "pass": true
+  },
+  {
+    "id": "JSONL-03",
+    "expected": [
+      "phone"
+    ],
+    "actual": [
+      "phone"
+    ],
+    "expectedPolicy": "WARN",
+    "actualPolicy": "WARN",
+    "scanComplete": true,
+    "reason": null,
+    "pass": true
+  },
+  {
+    "id": "JSONL-04",
+    "expected": [
+      "email"
+    ],
+    "actual": [
+      "email"
+    ],
+    "expectedPolicy": "WARN",
+    "actualPolicy": "WARN",
+    "scanComplete": true,
+    "reason": null,
+    "pass": true
+  },
+  {
+    "id": "JSONL-05",
+    "expected": [
+      "payment_card"
+    ],
+    "actual": [
+      "payment_card"
+    ],
+    "expectedPolicy": "BLOCK",
+    "actualPolicy": "BLOCK",
+    "scanComplete": true,
+    "reason": null,
+    "pass": true
+  },
+  {
+    "id": "JSONL-06",
+    "expected": [
+      "email"
+    ],
+    "actual": [
+      "email"
+    ],
+    "expectedPolicy": "WARN",
+    "actualPolicy": "WARN",
+    "scanComplete": true,
+    "reason": null,
+    "pass": true
+  },
+  {
+    "id": "JSONL-07",
+    "expected": [],
+    "actual": [],
+    "expectedPolicy": "ALLOW",
+    "actualPolicy": "ALLOW",
+    "scanComplete": true,
+    "reason": null,
+    "pass": true
+  },
+  {
+    "id": "JSONL-08",
+    "expected": [],
+    "actual": [],
+    "expectedPolicy": "ALLOW",
+    "actualPolicy": "ALLOW",
+    "scanComplete": true,
+    "reason": null,
+    "pass": true
+  },
+  {
+    "id": "JSONL-09",
+    "expected": [],
+    "actual": [],
+    "expectedPolicy": "ALLOW",
+    "actualPolicy": "ALLOW",
+    "scanComplete": true,
+    "reason": null,
+    "pass": true
+  },
+  {
+    "id": "JSONL-10",
+    "expected": [
+      "password"
+    ],
+    "actual": [
+      "password"
+    ],
+    "expectedPolicy": "BLOCK",
+    "actualPolicy": "BLOCK",
+    "scanComplete": true,
+    "reason": null,
+    "pass": true
+  },
+  {
+    "id": "JSONL-11",
+    "expected": [
+      "email"
+    ],
+    "actual": [
+      "email"
+    ],
+    "expectedPolicy": "WARN",
+    "actualPolicy": "WARN",
+    "scanComplete": true,
+    "reason": null,
+    "pass": true
+  },
+  {
+    "id": "TXT-01",
+    "expected": [
+      "email"
+    ],
+    "actual": [
+      "email"
+    ],
+    "expectedPolicy": "WARN",
+    "actualPolicy": "WARN",
+    "scanComplete": true,
+    "reason": null,
+    "pass": true
+  },
+  {
+    "id": "TXT-02",
+    "expected": [
+      "email",
+      "phone"
+    ],
+    "actual": [
+      "email",
+      "phone"
+    ],
+    "expectedPolicy": "WARN",
+    "actualPolicy": "WARN",
+    "scanComplete": true,
+    "reason": null,
+    "pass": true
+  },
+  {
+    "id": "TXT-03",
+    "expected": [
+      "phone"
+    ],
+    "actual": [
+      "phone"
+    ],
+    "expectedPolicy": "WARN",
+    "actualPolicy": "WARN",
+    "scanComplete": true,
+    "reason": null,
+    "pass": true
+  },
+  {
+    "id": "TXT-04",
+    "expected": [
+      "email"
+    ],
+    "actual": [
+      "email"
+    ],
+    "expectedPolicy": "WARN",
+    "actualPolicy": "WARN",
+    "scanComplete": true,
+    "reason": null,
+    "pass": true
+  },
+  {
+    "id": "TXT-05",
+    "expected": [
+      "payment_card"
+    ],
+    "actual": [
+      "payment_card"
+    ],
+    "expectedPolicy": "BLOCK",
+    "actualPolicy": "BLOCK",
+    "scanComplete": true,
+    "reason": null,
+    "pass": true
+  },
+  {
+    "id": "TXT-06",
+    "expected": [
+      "email"
+    ],
+    "actual": [
+      "email"
+    ],
+    "expectedPolicy": "WARN",
+    "actualPolicy": "WARN",
+    "scanComplete": true,
+    "reason": null,
+    "pass": true
+  },
+  {
+    "id": "TXT-07",
+    "expected": [],
+    "actual": [],
+    "expectedPolicy": "ALLOW",
+    "actualPolicy": "ALLOW",
+    "scanComplete": true,
+    "reason": null,
+    "pass": true
+  },
+  {
+    "id": "TXT-08",
+    "expected": [],
+    "actual": [],
+    "expectedPolicy": "ALLOW",
+    "actualPolicy": "ALLOW",
+    "scanComplete": true,
+    "reason": null,
+    "pass": true
+  },
+  {
+    "id": "TXT-09",
+    "expected": [],
+    "actual": [],
+    "expectedPolicy": "ALLOW",
+    "actualPolicy": "ALLOW",
+    "scanComplete": true,
+    "reason": null,
+    "pass": true
+  },
+  {
+    "id": "TXT-10",
+    "expected": [
+      "password"
+    ],
+    "actual": [
+      "password"
+    ],
+    "expectedPolicy": "BLOCK",
+    "actualPolicy": "BLOCK",
+    "scanComplete": true,
+    "reason": null,
+    "pass": true
+  },
+  {
+    "id": "TXT-11",
+    "expected": [
+      "email"
+    ],
+    "actual": [
+      "email"
+    ],
+    "expectedPolicy": "WARN",
+    "actualPolicy": "WARN",
+    "scanComplete": true,
+    "reason": null,
+    "pass": true
+  },
+  {
+    "id": "MD-01",
+    "expected": [
+      "email"
+    ],
+    "actual": [
+      "email"
+    ],
+    "expectedPolicy": "WARN",
+    "actualPolicy": "WARN",
+    "scanComplete": true,
+    "reason": null,
+    "pass": true
+  },
+  {
+    "id": "MD-02",
+    "expected": [
+      "email",
+      "phone"
+    ],
+    "actual": [
+      "email",
+      "phone"
+    ],
+    "expectedPolicy": "WARN",
+    "actualPolicy": "WARN",
+    "scanComplete": true,
+    "reason": null,
+    "pass": true
+  },
+  {
+    "id": "MD-03",
+    "expected": [
+      "phone"
+    ],
+    "actual": [
+      "phone"
+    ],
+    "expectedPolicy": "WARN",
+    "actualPolicy": "WARN",
+    "scanComplete": true,
+    "reason": null,
+    "pass": true
+  },
+  {
+    "id": "MD-04",
+    "expected": [
+      "email"
+    ],
+    "actual": [
+      "email"
+    ],
+    "expectedPolicy": "WARN",
+    "actualPolicy": "WARN",
+    "scanComplete": true,
+    "reason": null,
+    "pass": true
+  },
+  {
+    "id": "MD-05",
+    "expected": [
+      "payment_card"
+    ],
+    "actual": [
+      "payment_card"
+    ],
+    "expectedPolicy": "BLOCK",
+    "actualPolicy": "BLOCK",
+    "scanComplete": true,
+    "reason": null,
+    "pass": true
+  },
+  {
+    "id": "MD-06",
+    "expected": [
+      "email"
+    ],
+    "actual": [
+      "email"
+    ],
+    "expectedPolicy": "WARN",
+    "actualPolicy": "WARN",
+    "scanComplete": true,
+    "reason": null,
+    "pass": true
+  },
+  {
+    "id": "MD-07",
+    "expected": [],
+    "actual": [],
+    "expectedPolicy": "ALLOW",
+    "actualPolicy": "ALLOW",
+    "scanComplete": true,
+    "reason": null,
+    "pass": true
+  },
+  {
+    "id": "MD-08",
+    "expected": [],
+    "actual": [],
+    "expectedPolicy": "ALLOW",
+    "actualPolicy": "ALLOW",
+    "scanComplete": true,
+    "reason": null,
+    "pass": true
+  },
+  {
+    "id": "MD-09",
+    "expected": [],
+    "actual": [],
+    "expectedPolicy": "ALLOW",
+    "actualPolicy": "ALLOW",
+    "scanComplete": true,
+    "reason": null,
+    "pass": true
+  },
+  {
+    "id": "MD-10",
+    "expected": [
+      "password"
+    ],
+    "actual": [
+      "password"
+    ],
+    "expectedPolicy": "BLOCK",
+    "actualPolicy": "BLOCK",
+    "scanComplete": true,
+    "reason": null,
+    "pass": true
+  },
+  {
+    "id": "MD-11",
+    "expected": [
+      "email"
+    ],
+    "actual": [
+      "email"
+    ],
+    "expectedPolicy": "WARN",
+    "actualPolicy": "WARN",
+    "scanComplete": true,
+    "reason": null,
+    "pass": true
+  }
+]

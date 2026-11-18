@@ -1,0 +1,771 @@
+[
+  {
+    "id": "P01",
+    "route": "message",
+    "text": "219-09-9999",
+    "categories": [
+      "ssn"
+    ],
+    "decision": "BLOCK",
+    "terms": [],
+    "actual": [
+      "ssn"
+    ],
+    "actualDecision": "BLOCK",
+    "findings": [
+      {
+        "id": "us-ssn:0:11",
+        "type": "ssn",
+        "start": 0,
+        "end": 11,
+        "confidence": "high",
+        "severity": "high",
+        "ruleId": "us-ssn",
+        "explanation": "Social Security number detected locally. Review before sharing."
+      }
+    ],
+    "status": "PASS"
+  },
+  {
+    "id": "P02",
+    "route": "message",
+    "text": "SSN: 219099999",
+    "categories": [
+      "ssn"
+    ],
+    "decision": "BLOCK",
+    "terms": [],
+    "actual": [
+      "ssn"
+    ],
+    "actualDecision": "BLOCK",
+    "findings": [
+      {
+        "id": "context-ssn:5:14",
+        "type": "ssn",
+        "start": 5,
+        "end": 14,
+        "confidence": "high",
+        "severity": "high",
+        "ruleId": "context-ssn",
+        "explanation": "Social Security number detected locally. Review before sharing."
+      }
+    ],
+    "status": "PASS"
+  },
+  {
+    "id": "P03",
+    "route": "message",
+    "text": "Invoice number 812003481",
+    "categories": [],
+    "decision": "ALLOW",
+    "terms": [],
+    "actual": [],
+    "actualDecision": "ALLOW",
+    "findings": [],
+    "status": "PASS"
+  },
+  {
+    "id": "P04",
+    "route": "message",
+    "text": "4242 4242 4242 4242",
+    "categories": [
+      "payment_card"
+    ],
+    "decision": "BLOCK",
+    "terms": [],
+    "actual": [
+      "payment_card"
+    ],
+    "actualDecision": "BLOCK",
+    "findings": [
+      {
+        "id": "luhn-card:0:19",
+        "type": "payment_card",
+        "start": 0,
+        "end": 19,
+        "confidence": "high",
+        "severity": "high",
+        "ruleId": "luhn-card",
+        "explanation": "Payment card number detected locally. Review before sharing."
+      }
+    ],
+    "status": "PASS"
+  },
+  {
+    "id": "P05",
+    "route": "message",
+    "text": "4242 4242 4242 4241",
+    "categories": [],
+    "decision": "ALLOW",
+    "terms": [],
+    "actual": [],
+    "actualDecision": "ALLOW",
+    "findings": [],
+    "status": "PASS"
+  },
+  {
+    "id": "P06",
+    "route": "message",
+    "text": "qa@example.invalid",
+    "categories": [
+      "email"
+    ],
+    "decision": "WARN",
+    "terms": [],
+    "actual": [
+      "email"
+    ],
+    "actualDecision": "WARN",
+    "findings": [
+      {
+        "id": "email:0:18",
+        "type": "email",
+        "start": 0,
+        "end": 18,
+        "confidence": "medium",
+        "severity": "low",
+        "ruleId": "email",
+        "explanation": "Email address detected locally. Review before sharing."
+      }
+    ],
+    "status": "PASS"
+  },
+  {
+    "id": "P07",
+    "route": "message",
+    "text": "202-555-0147",
+    "categories": [
+      "phone"
+    ],
+    "decision": "WARN",
+    "terms": [],
+    "actual": [
+      "phone"
+    ],
+    "actualDecision": "WARN",
+    "findings": [
+      {
+        "id": "identifiable-phone:0:12",
+        "type": "phone",
+        "start": 0,
+        "end": 12,
+        "confidence": "medium",
+        "severity": "low",
+        "ruleId": "identifiable-phone",
+        "explanation": "Telephone number detected locally. Review before sharing."
+      }
+    ],
+    "status": "PASS"
+  },
+  {
+    "id": "P08",
+    "route": "message",
+    "text": "phone: 2025550147",
+    "categories": [
+      "phone"
+    ],
+    "decision": "WARN",
+    "terms": [],
+    "actual": [
+      "phone"
+    ],
+    "actualDecision": "WARN",
+    "findings": [
+      {
+        "id": "context-phone:7:17",
+        "type": "phone",
+        "start": 7,
+        "end": 17,
+        "confidence": "medium",
+        "severity": "low",
+        "ruleId": "context-phone",
+        "explanation": "Telephone number detected locally. Review before sharing."
+      }
+    ],
+    "status": "PASS"
+  },
+  {
+    "id": "P09",
+    "route": "message",
+    "text": "BOUNDRY_TEST_TOKEN_0000000000000000",
+    "categories": [
+      "token"
+    ],
+    "decision": "BLOCK",
+    "terms": [],
+    "actual": [
+      "token"
+    ],
+    "actualDecision": "BLOCK",
+    "findings": [
+      {
+        "id": "known-secret-5:0:35",
+        "type": "token",
+        "start": 0,
+        "end": 35,
+        "confidence": "high",
+        "severity": "critical",
+        "ruleId": "known-secret-5",
+        "explanation": "API key or access token detected locally. Review before sharing."
+      }
+    ],
+    "status": "PASS"
+  },
+  {
+    "id": "P10",
+    "route": "message",
+    "text": "eyJhbGciOiJub25lIn0.eyJhdWQiOiJmaXh0dXJlIn0.bm90YXNpZ25hdHVyZQ",
+    "categories": [
+      "token"
+    ],
+    "decision": "BLOCK",
+    "terms": [],
+    "actual": [
+      "token"
+    ],
+    "actualDecision": "BLOCK",
+    "findings": [
+      {
+        "id": "jwt:0:62",
+        "type": "token",
+        "start": 0,
+        "end": 62,
+        "ruleId": "jwt",
+        "confidence": "high",
+        "severity": "critical",
+        "explanation": "Possible token detected locally. Review before sharing."
+      }
+    ],
+    "status": "PASS"
+  },
+  {
+    "id": "P11",
+    "route": "message",
+    "text": "password: \"never-a-working-login\"",
+    "categories": [
+      "password"
+    ],
+    "decision": "BLOCK",
+    "terms": [],
+    "actual": [
+      "password"
+    ],
+    "actualDecision": "BLOCK",
+    "findings": [
+      {
+        "id": "password-assignment:11:32",
+        "type": "password",
+        "start": 11,
+        "end": 32,
+        "confidence": "high",
+        "severity": "critical",
+        "ruleId": "password-assignment",
+        "explanation": "Password assignment detected locally. Review before sharing."
+      }
+    ],
+    "status": "PASS"
+  },
+  {
+    "id": "P12",
+    "route": "message",
+    "text": "-----BEGIN PRIVATE KEY-----\nNOT KEY MATERIAL\n-----END PRIVATE KEY-----",
+    "categories": [
+      "private_key"
+    ],
+    "decision": "BLOCK",
+    "terms": [],
+    "actual": [
+      "private_key"
+    ],
+    "actualDecision": "BLOCK",
+    "findings": [
+      {
+        "id": "private-key-block:0:70",
+        "type": "private_key",
+        "start": 0,
+        "end": 70,
+        "confidence": "high",
+        "severity": "critical",
+        "ruleId": "private-key-block",
+        "explanation": "Private authentication key detected locally. Review before sharing."
+      }
+    ],
+    "status": "PASS"
+  },
+  {
+    "id": "P13",
+    "route": "message",
+    "text": "Project Paper Tulip",
+    "categories": [
+      "confidential"
+    ],
+    "decision": "WARN",
+    "terms": [
+      "Paper Tulip"
+    ],
+    "actual": [
+      "confidential"
+    ],
+    "actualDecision": "WARN",
+    "findings": [
+      {
+        "id": "org-term-0:8:19",
+        "type": "confidential",
+        "start": 8,
+        "end": 19,
+        "confidence": "medium",
+        "severity": "low",
+        "ruleId": "org-term-0",
+        "explanation": "Confidential label detected locally. Review before sharing."
+      }
+    ],
+    "status": "PASS"
+  },
+  {
+    "id": "P14",
+    "route": "message",
+    "text": "Project Paper Tulip",
+    "categories": [],
+    "decision": "ALLOW",
+    "terms": [],
+    "actual": [],
+    "actualDecision": "ALLOW",
+    "findings": [],
+    "status": "PASS"
+  },
+  {
+    "id": "P15",
+    "route": "message",
+    "text": "SSN: ***-**-****",
+    "categories": [],
+    "decision": "ALLOW",
+    "terms": [],
+    "actual": [],
+    "actualDecision": "ALLOW",
+    "findings": [],
+    "status": "PASS"
+  },
+  {
+    "id": "P16",
+    "route": "message",
+    "text": "SSN: 000-00-0000",
+    "categories": [],
+    "decision": "ALLOW",
+    "terms": [],
+    "actual": [],
+    "actualDecision": "ALLOW",
+    "findings": [],
+    "status": "PASS"
+  },
+  {
+    "id": "P17",
+    "route": "message",
+    "text": "qa@example.invalid and 219-09-9999",
+    "categories": [
+      "email",
+      "ssn"
+    ],
+    "decision": "BLOCK",
+    "terms": [],
+    "actual": [
+      "email",
+      "ssn"
+    ],
+    "actualDecision": "BLOCK",
+    "findings": [
+      {
+        "id": "email:0:18",
+        "type": "email",
+        "start": 0,
+        "end": 18,
+        "confidence": "medium",
+        "severity": "low",
+        "ruleId": "email",
+        "explanation": "Email address detected locally. Review before sharing."
+      },
+      {
+        "id": "us-ssn:23:34",
+        "type": "ssn",
+        "start": 23,
+        "end": 34,
+        "confidence": "high",
+        "severity": "high",
+        "ruleId": "us-ssn",
+        "explanation": "Social Security number detected locally. Review before sharing."
+      }
+    ],
+    "status": "PASS"
+  },
+  {
+    "id": "P18",
+    "route": "message",
+    "text": "Meeting agenda",
+    "categories": [],
+    "decision": "ALLOW",
+    "terms": [],
+    "actual": [],
+    "actualDecision": "ALLOW",
+    "findings": [],
+    "status": "PASS"
+  },
+  {
+    "id": "P19",
+    "route": "message",
+    "text": "2025550147",
+    "categories": [
+      "phone"
+    ],
+    "decision": "WARN",
+    "terms": [],
+    "actual": [
+      "phone"
+    ],
+    "actualDecision": "WARN",
+    "findings": [
+      {
+        "id": "standalone-phone:0:10",
+        "type": "phone",
+        "start": 0,
+        "end": 10,
+        "confidence": "medium",
+        "severity": "low",
+        "ruleId": "standalone-phone",
+        "explanation": "Telephone number detected locally. Review before sharing."
+      }
+    ],
+    "status": "PASS"
+  },
+  {
+    "id": "P20",
+    "route": "message",
+    "text": "Call our coordinator on +44 7700 900123.",
+    "categories": [
+      "phone"
+    ],
+    "decision": "WARN",
+    "terms": [],
+    "actual": [
+      "phone"
+    ],
+    "actualDecision": "WARN",
+    "findings": [
+      {
+        "id": "international-phone:24:39",
+        "type": "phone",
+        "start": 24,
+        "end": 39,
+        "confidence": "medium",
+        "severity": "low",
+        "ruleId": "international-phone",
+        "explanation": "Telephone number detected locally. Review before sharing."
+      }
+    ],
+    "status": "PASS"
+  },
+  {
+    "id": "PHONE-MESSAGE-0",
+    "route": "message",
+    "text": "202-555-0147",
+    "categories": [
+      "phone"
+    ],
+    "decision": "WARN",
+    "terms": [],
+    "actual": [
+      "phone"
+    ],
+    "actualDecision": "WARN",
+    "findings": [
+      {
+        "id": "identifiable-phone:0:12",
+        "type": "phone",
+        "start": 0,
+        "end": 12,
+        "confidence": "medium",
+        "severity": "low",
+        "ruleId": "identifiable-phone",
+        "explanation": "Telephone number detected locally. Review before sharing."
+      }
+    ],
+    "status": "PASS"
+  },
+  {
+    "id": "PHONE-MESSAGE-1",
+    "route": "message",
+    "text": "202-555-0147",
+    "categories": [
+      "phone",
+      "confidential"
+    ],
+    "decision": "WARN",
+    "terms": [
+      "202-555-0147"
+    ],
+    "actual": [
+      "confidential",
+      "phone"
+    ],
+    "actualDecision": "WARN",
+    "findings": [
+      {
+        "id": "org-term-0:0:12",
+        "type": "confidential",
+        "start": 0,
+        "end": 12,
+        "confidence": "medium",
+        "severity": "low",
+        "ruleId": "org-term-0",
+        "explanation": "Confidential label detected locally. Review before sharing."
+      },
+      {
+        "id": "identifiable-phone:0:12",
+        "type": "phone",
+        "start": 0,
+        "end": 12,
+        "confidence": "medium",
+        "severity": "low",
+        "ruleId": "identifiable-phone",
+        "explanation": "Telephone number detected locally. Review before sharing."
+      }
+    ],
+    "status": "PASS"
+  },
+  {
+    "id": "PHONE-DOCX-0",
+    "route": "docx",
+    "text": "202-555-0147",
+    "categories": [
+      "phone"
+    ],
+    "decision": "WARN",
+    "terms": [],
+    "scanComplete": true,
+    "format": "docx",
+    "extractedText": "202-555-0147",
+    "fileStatus": "warning",
+    "actual": [
+      "phone"
+    ],
+    "actualDecision": "WARN",
+    "findings": [
+      {
+        "id": "identifiable-phone:0:12",
+        "type": "phone",
+        "start": 0,
+        "end": 12,
+        "confidence": "medium",
+        "severity": "low",
+        "ruleId": "identifiable-phone",
+        "explanation": "Telephone number detected locally. Review before sharing.",
+        "origin": "text"
+      }
+    ],
+    "status": "PASS"
+  },
+  {
+    "id": "PHONE-DOCX-1",
+    "route": "docx",
+    "text": "202-555-0147",
+    "categories": [
+      "phone",
+      "confidential"
+    ],
+    "decision": "WARN",
+    "terms": [
+      "202-555-0147"
+    ],
+    "scanComplete": true,
+    "format": "docx",
+    "extractedText": "202-555-0147",
+    "fileStatus": "warning",
+    "actual": [
+      "confidential",
+      "phone"
+    ],
+    "actualDecision": "WARN",
+    "findings": [
+      {
+        "id": "org-term-0:0:12",
+        "type": "confidential",
+        "start": 0,
+        "end": 12,
+        "confidence": "medium",
+        "severity": "low",
+        "ruleId": "org-term-0",
+        "explanation": "Confidential label detected locally. Review before sharing.",
+        "origin": "text"
+      },
+      {
+        "id": "identifiable-phone:0:12",
+        "type": "phone",
+        "start": 0,
+        "end": 12,
+        "confidence": "medium",
+        "severity": "low",
+        "ruleId": "identifiable-phone",
+        "explanation": "Telephone number detected locally. Review before sharing.",
+        "origin": "text"
+      }
+    ],
+    "status": "PASS"
+  },
+  {
+    "id": "PHONE-PDF-0",
+    "route": "pdf",
+    "text": "202-555-0147",
+    "categories": [
+      "phone"
+    ],
+    "decision": "WARN",
+    "terms": [],
+    "scanComplete": true,
+    "format": "pdf",
+    "extractedText": "## Page 1\n\n202-555-0147",
+    "fileStatus": "warning",
+    "actual": [
+      "phone"
+    ],
+    "actualDecision": "WARN",
+    "findings": [
+      {
+        "id": "identifiable-phone:11:23",
+        "type": "phone",
+        "start": 11,
+        "end": 23,
+        "confidence": "medium",
+        "severity": "low",
+        "ruleId": "identifiable-phone",
+        "explanation": "Telephone number detected locally. Review before sharing.",
+        "origin": "text"
+      }
+    ],
+    "status": "PASS"
+  },
+  {
+    "id": "PHONE-PDF-1",
+    "route": "pdf",
+    "text": "202-555-0147",
+    "categories": [
+      "phone",
+      "confidential"
+    ],
+    "decision": "WARN",
+    "terms": [
+      "202-555-0147"
+    ],
+    "scanComplete": true,
+    "format": "pdf",
+    "extractedText": "## Page 1\n\n202-555-0147",
+    "fileStatus": "warning",
+    "actual": [
+      "confidential",
+      "phone"
+    ],
+    "actualDecision": "WARN",
+    "findings": [
+      {
+        "id": "org-term-0:11:23",
+        "type": "confidential",
+        "start": 11,
+        "end": 23,
+        "confidence": "medium",
+        "severity": "low",
+        "ruleId": "org-term-0",
+        "explanation": "Confidential label detected locally. Review before sharing.",
+        "origin": "text"
+      },
+      {
+        "id": "identifiable-phone:11:23",
+        "type": "phone",
+        "start": 11,
+        "end": 23,
+        "confidence": "medium",
+        "severity": "low",
+        "ruleId": "identifiable-phone",
+        "explanation": "Telephone number detected locally. Review before sharing.",
+        "origin": "text"
+      }
+    ],
+    "status": "PASS"
+  },
+  {
+    "id": "PHONE-TXT-0",
+    "route": "txt",
+    "text": "202-555-0147",
+    "categories": [
+      "phone"
+    ],
+    "decision": "WARN",
+    "terms": [],
+    "scanComplete": true,
+    "format": "text",
+    "extractedText": "202-555-0147",
+    "fileStatus": "warning",
+    "actual": [
+      "phone"
+    ],
+    "actualDecision": "WARN",
+    "findings": [
+      {
+        "id": "identifiable-phone:0:12",
+        "type": "phone",
+        "start": 0,
+        "end": 12,
+        "confidence": "medium",
+        "severity": "low",
+        "ruleId": "identifiable-phone",
+        "explanation": "Telephone number detected locally. Review before sharing.",
+        "origin": "text"
+      }
+    ],
+    "status": "PASS"
+  },
+  {
+    "id": "PHONE-TXT-1",
+    "route": "txt",
+    "text": "202-555-0147",
+    "categories": [
+      "phone",
+      "confidential"
+    ],
+    "decision": "WARN",
+    "terms": [
+      "202-555-0147"
+    ],
+    "scanComplete": true,
+    "format": "text",
+    "extractedText": "202-555-0147",
+    "fileStatus": "warning",
+    "actual": [
+      "confidential",
+      "phone"
+    ],
+    "actualDecision": "WARN",
+    "findings": [
+      {
+        "id": "org-term-0:0:12",
+        "type": "confidential",
+        "start": 0,
+        "end": 12,
+        "confidence": "medium",
+        "severity": "low",
+        "ruleId": "org-term-0",
+        "explanation": "Confidential label detected locally. Review before sharing.",
+        "origin": "text"
+      },
+      {
+        "id": "identifiable-phone:0:12",
+        "type": "phone",
+        "start": 0,
+        "end": 12,
+        "confidence": "medium",
+        "severity": "low",
+        "ruleId": "identifiable-phone",
+        "explanation": "Telephone number detected locally. Review before sharing.",
+        "origin": "text"
+      }
+    ],
+    "status": "PASS"
+  }
+]
