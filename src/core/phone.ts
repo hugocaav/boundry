@@ -19,10 +19,9 @@ const ID_LABEL = new RegExp(ID_WORDS, 'giu');
 const NANP_ONLY = /^(?:\+?1[ .-]?)?[2-9](?!11)\d{2}[2-9]\d{6}$/;
 const FORMATTED_NANP =
   /(?<![\p{L}\p{N}_+])(?:\+1[ .-]?)?(?:\([2-9]\d{2}\)|[2-9]\d{2})[ .-][2-9]\d{2}[ .-]\d{4}(?![\p{L}\p{N}_])/gu;
-// Every group starts with a separator or "(", so a digit run splits one way only (no
-// catastrophic backtracking on long "+" digit runs); the compact form is its own alternative.
-const INTERNATIONAL =
-  /(?<![\p{L}\p{N}_+])(?:\+[1-9]\d{0,2}(?:[ .-]?\(\d{1,4}\)\d{0,6}|[ .-]\d{1,6}){1,6}|\+[1-9]\d{7,14})(?![\p{L}\p{N}_])/gu;
+// One bounded character class (linear, no nested quantifiers), ending on a digit; the digit count
+// (8–15, E.164) is checked afterwards. Covers "+44 7700 900123", "+4420 7946 0958", "+44 (0)20…".
+const INTERNATIONAL = /(?<![\p{L}\p{N}_+])\+[1-9][\d ().-]{5,23}\d(?![\p{L}\p{N}_])/gu;
 // Phone-shaped numbers: separated groups of at most six digits, or one compact run.
 const NUMBER =
   /(?<![\p{L}\p{N}_+])(?<!\d[.,/:-])(?:\+?\(?\d{1,6}\)?(?:[ .-]\(?\d{1,6}\)?){1,6}|\+?\d{9,15})(?![\p{L}\p{N}_]|[.,/:-]\d)/gu;

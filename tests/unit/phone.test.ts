@@ -17,6 +17,8 @@ describe('phone detection: supported formats', () => {
     ['Call our coordinator on +44 7700 900123.', '+44 7700 900123'],
     ['Bureau: +33 1 23 45 67 89', '+33 1 23 45 67 89'],
     ['+44 (0)20 7946 0958', '+44 (0)20 7946 0958'],
+    ['Office +4420 7946 0958', '+4420 7946 0958'],
+    ['+1-303-555-0142.', '+1-303-555-0142'],
     ['Telephone: 3035550142', '3035550142'],
     // Expanded corpus (DOCX/PDF/XLSX-COMPACT_PHONE): unformatted, "contact" label
     ['Emergency contact: 2025550147', '2025550147'],
