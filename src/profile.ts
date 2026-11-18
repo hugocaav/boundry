@@ -61,10 +61,13 @@ export function assessDemo(text: string, terms: readonly string[] = []): Assessm
     // aB3dE4fG5hI6"). Without an operator the value itself must look random: 12+ characters
     // mixing upper case, lower case and digits, so prose ("token expiry", "secret Santa") is not.
     for (const m of text.matchAll(
-      /\b(?:api[_ -]?(?:key|token)|access[_ -]?token|client[_ -]?secret|token|credential|secret|password|passwd|pwd|credencial|secreto|contraseña|clave(?: de)? api|token de acceso)[ \t]+([A-Za-z0-9_./+~=-]{12,})(?![A-Za-z0-9_./+~=-])/giu,
+      /\b(api[_ -]?(?:key|token)|access[_ -]?token|client[_ -]?secret|token|credential|secret|password|passwd|pwd|credencial|secreto|contraseña|clave(?: de)? api|token de acceso)[ \t]+([A-Za-z0-9_./+~=-]{12,})(?![A-Za-z0-9_./+~=-])/giu,
     )) {
-      const value = m[1]!.replace(/[.!?]+$/, '');
-      // Identifiers and paths ("GetUserById2025", "./Users/Ana2025/keys") are mostly words.
+      const value = m[2]!.replace(/[.!?]+$/, '');
+      // Identifiers ("GetUserById2025") are mostly words and a path starts like one ("./Users/…");
+      // base64 secrets may contain "/" anywhere else. After a password word any mixed value
+      // counts: passwords are often word-like ("Summer2025Garden").
+      const password = /^(?:password|passwd|pwd|contraseña)$/iu.test(m[1]!);
       const wordy = [...value.matchAll(/[A-Z][a-z]+|[a-z]{3,}/g)].reduce(
         (n, w) => n + w[0].length,
         0,
@@ -74,10 +77,10 @@ export function assessDemo(text: string, terms: readonly string[] = []): Assessm
         /[A-Z]/.test(value) &&
         /[a-z]/.test(value) &&
         /\d/.test(value) &&
-        !/[/\\]|^\./.test(value) &&
-        wordy / value.length < 0.5
+        !/^(?:\.{1,2}[/\\]|~[/\\]|[/\\])/.test(value) &&
+        (password || wordy / value.length < 0.5)
       ) {
-        const start = m.index + m[0].length - m[1]!.length;
+        const start = m.index + m[0].length - m[2]!.length;
         add(start, start + value.length, 'labelled-token', 'high');
       }
     }

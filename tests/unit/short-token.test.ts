@@ -14,6 +14,8 @@ describe('short credentials (corpus case known-miss-short-unlabeled)', () => {
     ['use secret Xk9mP2qL7vR4 here', 'Xk9mP2qL7vR4'],
     ['mi token de acceso Zq81LmN4pR2s', 'Zq81LmN4pR2s'],
     ['client secret 7hQ2kP9wX4mZ.', '7hQ2kP9wX4mZ'],
+    ['api key aB3d/E4fG+5hI6/kL9m', 'aB3d/E4fG+5hI6/kL9m'],
+    ['my password Summer2025Garden', 'Summer2025Garden'],
   ])('labelled: %s', (text, value) => expect(tokens(text)).toEqual([value]));
 
   it.each([
