@@ -24,6 +24,10 @@ describe('short credentials (corpus case known-miss-short-unlabeled)', () => {
     'secret recipe ingredients',
     'token authentication requires TLS1.3',
     'credential managementPolicy',
+    'the token GetUserById2025 endpoint',
+    'token refreshTokenV2Handler',
+    'secret SantaParty2025',
+    'credential ./Users/Ana2025/keys',
   ])('not a credential: %s', (text) => expect(tokens(text)).toEqual([]));
 
   // Documented limitation, not relabelled: a bare 12-character mixed string is indistinguishable

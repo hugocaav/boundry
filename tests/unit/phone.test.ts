@@ -104,3 +104,30 @@ describe('phone detection: negative controls', () => {
     expect(both.decision).toBe('WARN');
   });
 });
+
+describe('independent review regressions', () => {
+  it('a long sparse contact list does not overflow the stack', () => {
+    const csv = 'Name,Phone\n' + 'Ana,\n'.repeat(20000) + 'Bo,2025550147\n';
+    expect(() => phones(csv)).not.toThrow();
+    expect(assessFile(csv).reason).toBeUndefined();
+  });
+
+  it.each([
+    ['id,phone\n7,2025550147', '2025550147'],
+    ['phone,id\n2025550147,7', '2025550147'],
+    ['Phone,Total\n2025550147,123456789012', '2025550147'],
+    ['Phone\n2025550147\n3035550142', '2025550147,3035550142'],
+  ])('comma and single-column tables: %j', (text, values) =>
+    expect(phones(text).join(',')).toBe(values),
+  );
+
+  it.each([
+    'call stack depth 123456789012',
+    'The SMS code is 123456789',
+    'total +123456789',
+    'Total\n1,234,567,890',
+    'Transaction ID\n2025550147\n3035550142',
+  ])('broad words and thousands separators stay clean: %j', (text) =>
+    expect(phones(text)).toEqual([]),
+  );
+});

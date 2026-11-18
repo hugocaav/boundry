@@ -64,7 +64,19 @@ export function assessDemo(text: string, terms: readonly string[] = []): Assessm
       /\b(?:api[_ -]?(?:key|token)|access[_ -]?token|client[_ -]?secret|token|credential|secret|password|passwd|pwd|credencial|secreto|contraseña|clave(?: de)? api|token de acceso)[ \t]+([A-Za-z0-9_./+~=-]{12,})(?![A-Za-z0-9_./+~=-])/giu,
     )) {
       const value = m[1]!.replace(/[.!?]+$/, '');
-      if (value.length >= 12 && /[A-Z]/.test(value) && /[a-z]/.test(value) && /\d/.test(value)) {
+      // Identifiers and paths ("GetUserById2025", "./Users/Ana2025/keys") are mostly words.
+      const wordy = [...value.matchAll(/[A-Z][a-z]+|[a-z]{3,}/g)].reduce(
+        (n, w) => n + w[0].length,
+        0,
+      );
+      if (
+        value.length >= 12 &&
+        /[A-Z]/.test(value) &&
+        /[a-z]/.test(value) &&
+        /\d/.test(value) &&
+        !/[/\\]|^\./.test(value) &&
+        wordy / value.length < 0.5
+      ) {
         const start = m.index + m[0].length - m[1]!.length;
         add(start, start + value.length, 'labelled-token', 'high');
       }
