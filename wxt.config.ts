@@ -5,7 +5,7 @@ export default defineConfig({
     name: 'Boundry',
     description:
       'Local sensitive-data checks before prompts and attached files reach ChatGPT, Claude, Gemini or Copilot.',
-    version: '0.5.0',
+    version: '0.5.1',
     permissions: ['storage', 'activeTab', 'offscreen'],
     action: { default_title: 'Boundry' },
     web_accessible_resources: [

@@ -10,7 +10,7 @@ import { onLanguageChange, t } from './i18n';
 import { createAttachmentGate, type ReviewItem } from './files/gate';
 import { isolatedCopy, isolatedInspect } from './files/isolate';
 
-export const VERSION = '0.5.0';
+export const VERSION = '0.5.1';
 type Snapshot = { composer: Composer; text: string; route: string; revision: number };
 export function installProtection(adapter: SiteAdapter, initial: Settings) {
   let settings = initial,

@@ -1,6 +1,6 @@
 {
   "name": "boundry",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "private": true,
   "type": "module",
   "description": "Boundry: local sensitive-data checks for AI chat sites",
