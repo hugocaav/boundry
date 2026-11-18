@@ -82,7 +82,7 @@ const en = {
   activityNote: 'Counts only. No message text is stored.',
   file_unscannable: 'The original file was not attached because it could not be inspected.',
   file_incomplete:
-    'Part of this file (images or embedded content) could not be inspected, so the original was not attached.',
+    'Part of this file could not be inspected (see the reason below), so the original was not attached.',
   fileTitleUnscannable: 'File could not be safely inspected',
   fileTitleIncomplete: 'File could not be fully inspected',
   attachSanitized: 'Attach sanitized copy',
@@ -252,7 +252,7 @@ const es: typeof en = {
   activityNote: 'Solo conteos. No se guarda el texto de los mensajes.',
   file_unscannable: 'El archivo original no se adjuntó porque no se pudo revisar.',
   file_incomplete:
-    'Una parte del archivo (imágenes o contenido incrustado) no se pudo revisar, así que el original no se adjuntó.',
+    'Una parte del archivo no se pudo revisar (ver el motivo abajo), así que el original no se adjuntó.',
   fileTitleUnscannable: 'No se pudo revisar el archivo con seguridad',
   fileTitleIncomplete: 'No se pudo revisar todo el archivo',
   attachSanitized: 'Adjuntar copia sin datos sensibles',

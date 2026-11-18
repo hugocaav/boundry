@@ -167,7 +167,7 @@ test('drag and drop: tables, header, comments, tracked changes and links are rew
   expect(await seen(p)).toEqual([`hr record.boundry-redacted.docx|${DOCX}`]);
 });
 
-test('a Word file with a picture gets no Word copy; the text-only fallback is labelled as such', async ({
+test('a Word file with a picture gets a Word copy without the picture, and says so', async ({
   context,
   page: p,
 }) => {
@@ -176,22 +176,17 @@ test('a Word file with a picture gets no Word copy; the text-only fallback is la
   const data = Buffer.from(makeDocx({ body: para('Employee SSN: 123-45-6789'), media: true }));
   await p.locator('#file').setInputFiles({ name: 'photo-id.docx', mimeType: DOCX, buffer: data });
   const dialog = p.getByRole('dialog');
-  await expect(dialog).toContainText(
-    'no Word document copy: it contains pictures that cannot be inspected',
-  );
-  await expect(dialog).toContainText(
-    'a text-only copy (photo-id.boundry-redacted.md) can be attached instead',
-  );
-  await expect(dialog).toContainText('A text-only copy is a new file');
-  await expect(dialog).not.toContainText('Copies are new files of the same type');
-  await expect(p.getByRole('button', { name: 'Attach sanitized copy' })).toHaveCount(0);
+  await expect(dialog).toContainText('photo-id.boundry-redacted.docx');
+  await expect(dialog).toContainText('pictures removed (they could not be inspected)');
   await settled(p);
   expect(uploads).toEqual([]);
-  await p.getByRole('button', { name: 'Attach text-only copy' }).click();
-  await expect.poll(() => uploads.map((u) => u.name)).toEqual(['photo-id.boundry-redacted.md']);
-  expect(uploads[0]!.type).toContain('text/markdown');
-  expect(uploads[0]!.body.toString('utf8')).toContain('Employee SSN: [REDACTED_SSN]');
-  expect(uploads[0]!.body.toString('utf8')).not.toContain('123-45-6789');
+  await p.getByRole('button', { name: 'Attach sanitized copy' }).click();
+  await expect.poll(() => uploads.map((u) => u.name)).toEqual(['photo-id.boundry-redacted.docx']);
+  const parts = sanitizedPackage(uploads[0]!);
+  expect(Object.keys(parts).filter((n) => /media\//.test(n))).toEqual([]);
+  expect(parts['word/document.xml']).not.toContain('<w:drawing');
+  expect(visible(parts['word/document.xml']!)).toContain('Employee SSN: [REDACTED_SSN]');
+  expect(uploads[0]!.body.includes('123-45-6789')).toBe(false);
 });
 
 test('cancelling the review delivers nothing', async ({ context, page: p }) => {
