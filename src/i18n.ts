@@ -92,7 +92,8 @@ const en = {
     'Copies are new files of the same type, built from the inspected file: detected values are replaced by [REDACTED_…] placeholders, and author names and other personal document properties are removed. Each line says what changes. Originals are never attached.',
   copyAttaches: 'attaches',
   copyNone: 'no {format} copy',
-  copyTextOnly: 'a text-only copy ({name}) can be attached instead',
+  copyTextOnly:
+    'a text-only copy ({name}) can be attached instead; it keeps only the text: layout, formatting, pictures and charts are lost',
   copyNotAttached: 'this file will not be attached',
   copyOriginal: 'the original is attached',
   fmt_docx: 'Word document',
@@ -142,6 +143,8 @@ const en = {
   fileFinding: 'sensitive finding',
   fileFindings: 'sensitive findings',
   fileNoFindings: 'no sensitive information found',
+  fileNoFindingsPartial:
+    'no sensitive information found in the parts that could be inspected; inspection incomplete, so the original is not attached',
   fileNotInspected: 'could not be inspected',
   fileReason_unsupported_type: 'this file type cannot be inspected',
   fileReason_image: 'images cannot be inspected (no text recognition)',
@@ -257,7 +260,8 @@ const es: typeof en = {
     'Las copias son archivos nuevos del mismo tipo, creados a partir del archivo revisado: los datos detectados se reemplazan por marcadores [REDACTED_…] y se quitan los nombres de autor y otras propiedades personales del documento. Cada línea indica qué cambia. Los originales nunca se adjuntan.',
   copyAttaches: 'se adjunta',
   copyNone: 'sin copia {format}',
-  copyTextOnly: 'en su lugar se puede adjuntar una copia solo de texto ({name})',
+  copyTextOnly:
+    'en su lugar se puede adjuntar una copia solo de texto ({name}); conserva solo el texto: se pierden el diseño, el formato, las imágenes y los gráficos',
   copyNotAttached: 'este archivo no se adjuntará',
   copyOriginal: 'se adjunta el original',
   fmt_docx: 'documento de Word',
@@ -309,6 +313,8 @@ const es: typeof en = {
   fileFinding: 'dato sensible',
   fileFindings: 'datos sensibles',
   fileNoFindings: 'no se encontró información sensible',
+  fileNoFindingsPartial:
+    'no se encontró información sensible en las partes que se pudieron revisar; la revisión está incompleta, así que el original no se adjunta',
   fileNotInspected: 'no se pudo revisar',
   fileReason_unsupported_type: 'este tipo de archivo no se puede revisar',
   fileReason_image: 'las imágenes no se pueden revisar (sin reconocimiento de texto)',

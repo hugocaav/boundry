@@ -449,7 +449,7 @@ export function installProtection(adapter: SiteAdapter, initial: Settings) {
         : [
             found
               ? `${item.findings.length} ${t(item.findings.length === 1 ? 'fileFinding' : 'fileFindings')}: ${found}`
-              : t('fileNoFindings'),
+              : t(item.scanComplete ? 'fileNoFindings' : 'fileNoFindingsPartial'),
             item.findings.some((f) => f.origin === 'name') ? t('fileNameSensitive') : '',
             item.scanComplete ? '' : reason,
             ...copyLine(item),
