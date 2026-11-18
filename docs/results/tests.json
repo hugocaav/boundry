@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-11-16T19:01:16.597Z",
+  "generatedAt": "2026-11-18T19:44:31.624Z",
   "unitAndIntegration": {
-    "total": 549,
-    "passed": 549,
+    "total": 646,
+    "passed": 646,
     "failed": 0,
     "suites": [
       {
@@ -30,6 +30,12 @@
         "failed": 0
       },
       {
+        "suite": "tests/unit/fidelity.test.ts",
+        "total": 14,
+        "passed": 14,
+        "failed": 0
+      },
+      {
         "suite": "tests/unit/files.test.ts",
         "total": 65,
         "passed": 65,
@@ -48,6 +54,12 @@
         "failed": 0
       },
       {
+        "suite": "tests/unit/phone.test.ts",
+        "total": 48,
+        "passed": 48,
+        "failed": 0
+      },
+      {
         "suite": "tests/unit/pptx.test.ts",
         "total": 8,
         "passed": 8,
@@ -63,6 +75,18 @@
         "suite": "tests/unit/profile.test.ts",
         "total": 53,
         "passed": 53,
+        "failed": 0
+      },
+      {
+        "suite": "tests/unit/runtime.test.ts",
+        "total": 21,
+        "passed": 21,
+        "failed": 0
+      },
+      {
+        "suite": "tests/unit/short-token.test.ts",
+        "total": 14,
+        "passed": 14,
         "failed": 0
       },
       {
@@ -92,13 +116,13 @@
     ]
   },
   "browser": {
-    "executed": 104,
-    "passed": 104,
+    "executed": 118,
+    "passed": 118,
     "failed": 0,
     "skipped": 0,
     "flaky": 0,
-    "durationMs": 213613.216,
-    "startedAt": "2026-11-16T18:57:41.824Z",
+    "durationMs": 351664.934,
+    "startedAt": "2026-11-18T19:38:37.577Z",
     "engine": "Playwright bundled Chromium, actual unpacked MV3 extension"
   },
   "note": "Local controlled demo integration only. ChatGPT probe is separately recorded; not a passed provider test."

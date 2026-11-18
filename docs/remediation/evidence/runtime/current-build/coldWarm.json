@@ -1,21 +1,21 @@
 {
-  "generated": "2026-11-18T19:33:08.277Z",
+  "generated": "2026-11-18T19:41:11.161Z",
   "loops": 3,
   "msSelectionToDialog": [
     {
-      "docx": 371,
-      "pdf": 301,
-      "xlsx": 321
+      "docx": 339,
+      "pdf": 335,
+      "xlsx": 323
     },
     {
-      "docx": 315,
-      "pdf": 312,
-      "xlsx": 815
+      "docx": 309,
+      "pdf": 324,
+      "xlsx": 839
     },
     {
-      "docx": 329,
-      "pdf": 839,
-      "xlsx": 842
+      "docx": 345,
+      "pdf": 832,
+      "xlsx": 333
     }
   ],
   "note": "round 0 docx is cold"
