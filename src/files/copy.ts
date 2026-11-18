@@ -43,7 +43,12 @@ export type CopyLimit =
   | 'unverified'
   | 'too_large'
   | 'timeout'
-  | 'isolation'; // the isolated sanitizer could not run
+  // The isolated sanitizer (isolate.ts) could not produce a verified copy:
+  | 'context_invalidated' // Boundry was reloaded or updated; this page must be refreshed
+  | 'init' // the offscreen document did not start or answer
+  | 'messaging' // the request or its reply was lost (e.g. the document closed mid-job)
+  | 'processing' // the worker crashed or threw
+  | 'cancelled'; // the attempt was abandoned
 
 export class CopyError extends Error {
   constructor(readonly limit: CopyLimit) {

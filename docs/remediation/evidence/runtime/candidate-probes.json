@@ -1,0 +1,34 @@
+{
+  "description": "Probes of the Issue E candidate causes in Playwright Chromium (headless, channel 'chromium', Playwright 1.64.1), one synthetic DOCX containing a fake SSN, modeled Gemini page. 'baseline' = 0.5.0 build of commit 9f7864f; 'fixed' = this branch. Edge was not available.",
+  "a_extension_reloaded_under_open_tab": {
+    "method": "Launched with --enable-unsafe-extension-debugging; reloaded via CDP Extensions.loadUnpacked on the same path (same extension id). chrome.runtime.reload() from the service worker instead unloads the command-line extension permanently in this harness (no service worker returns, options page ERR_BLOCKED_BY_CLIENT).",
+    "orphaned_isolated_world_after_reload": {
+      "chrome.runtime": "object",
+      "chrome.runtime.id": "undefined",
+      "chrome.runtime.sendMessage": "throws synchronously: 'Extension context invalidated.'"
+    },
+    "chromium_does_not_reinject_content_script_into_open_tab": true,
+    "baseline": "old tab: file quarantined, NO review dialog, nothing delivered (report() threw synchronously inside the gate's async flow and the catch settled with nothing). New tab and refreshed tab: normal copy.",
+    "fixed": "old tab: review dialog with findings and 'no Word document copy: Boundry was updated or reloaded; refresh this page to create copies'; nothing delivered. New/refreshed tab: copy.",
+    "matches_edge_symptom": "NO in Chromium: the Edge session showed a dialog with 'isolated sanitizer unavailable', which 0.5.0 never shows for an orphaned script in Chromium. Edge-specific behaviour unverified."
+  },
+  "b_build_folder_rewritten_while_loaded": {
+    "baseline": {
+      "folder_missing_offscreen_alive": "dialog, 'the isolated sanitizer is unavailable', Markdown offered (exact Edge symptom)",
+      "folder_missing_offscreen_closed": "same",
+      "folder_missing_service_worker_stopped": "same",
+      "folder_restored": "copy produced again (transient only)",
+      "offscreen_html_present_but_its_script_missing_when_document_created": "a document without a listener is created and kept; 0.5.0 keeps answering ready=true and every later job gets no reply -> 'isolated sanitizer unavailable' persists after the folder is complete again, until the document is closed (extension reload). Demonstrated by deleting the chunk artificially (runtime.spec.ts run against the baseline build, see runtime-other-build.json); whether `wxt build` produced this window in the Edge session is unverified."
+    },
+    "build_skew": {
+      "observation": "After the folder is rewritten without a reload, the service worker keeps running the loaded build (also after it is stopped and restarted) and content scripts stay the loaded build, while offscreen.html and sanitizer.js are read from disk when created.",
+      "baseline_loaded_then_fixed_written": "copies still produced (protocol compatible)",
+      "fixed_loaded_then_baseline_written": "persistent 'the isolated sanitizer could not start' (ping/protocol mismatch, fail closed) in old and new tabs and after a service-worker restart, until the extension is reloaded"
+    }
+  },
+  "c_offscreen_create_race": "baseline: a createDocument already in flight from another caller makes 0.5.0's own createDocument reject and ready=false. fixed: tolerated by re-checking getContexts (runtime.spec.ts 'creation race', 5 loops).",
+  "d_offscreen_exists_not_answering": "reproduced artificially as (b) dead document and as a document at another URL; fixed: ping handshake, closed and recreated once.",
+  "e_service_worker_stopped": "not reproduced as a failure: the job path does not involve the service worker after ready; stopping it between or during jobs never failed (baseline and fixed).",
+  "f_message_port_closed": "closing the offscreen document mid-job rejects the page's sendMessage; fixed: mapped to 'messaging' and retried once (succeeds). Message size: 20 MB input (27 MB base64) inspected without error.",
+  "g_edge_specific": "UNVERIFIED (Edge not available here)."
+}

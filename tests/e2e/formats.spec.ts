@@ -290,6 +290,6 @@ test('the isolated sanitizer is terminated on timeout and on cancellation', asyn
     return { timedOut, cancelled, completed: (completed as { ok: boolean; name?: string }).name };
   }, big);
   expect(results.timedOut).toEqual({ ok: false, limit: 'timeout' });
-  expect(results.cancelled).toEqual({ ok: false, limit: 'timeout' });
+  expect(results.cancelled).toEqual({ ok: false, limit: 'cancelled' });
   expect(results.completed).toBe('big.boundry-redacted.xlsx');
 });

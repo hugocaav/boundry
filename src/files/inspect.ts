@@ -50,8 +50,8 @@ async function extract(bytes: Uint8Array, budget: Budget): Promise<Extraction> {
  * Run the extraction under the budget. On timeout the budget is cancelled and its abort hook runs
  * (pdf.js parsing is destroyed; OOXML stops before the next part). A late result is discarded.
  * ponytail: one synchronous step (inflating a single zip entry, one pdf.js call) cannot be
- * interrupted from the same thread; it is bounded by the size limits, not by this timer. A hard
- * kill needs parsing in a worker inside an offscreen document.
+ * interrupted from the same thread. The hard bound is the isolated worker (isolate.ts), which is
+ * terminated at the budget; on the page this timer and inspectFile's deadline are soft bounds.
  */
 async function bounded(bytes: Uint8Array, timeoutMs: number): Promise<Extraction> {
   const budget = newBudget(timeoutMs);
@@ -78,6 +78,8 @@ export async function inspectFile(
   terms: readonly string[],
   timeoutMs: number = LIMITS.timeoutMs,
 ): Promise<FileInspection> {
+  // One budget for the whole operation: read → identify → extract → scan → classify.
+  const deadline = Date.now() + timeoutMs;
   const base = {
     name: original.name,
     file: original,
@@ -98,7 +100,7 @@ export async function inspectFile(
     type: original.type,
     lastModified: original.lastModified,
   });
-  const ex = await bounded(bytes, timeoutMs);
+  const ex = await bounded(bytes, Math.max(1, deadline - Date.now()));
   // Text formats are told apart by content (validated), not trusted from the name alone.
   const format =
     ex.format === 'text' && ex.text
@@ -139,6 +141,9 @@ export async function inspectFile(
   const named = assessDemo(original.name, terms);
   if (named.reason) return { ...base, file, format, status: 'error', reason: 'error' };
   for (const f of named.findings) findings.push({ ...f, origin: 'name' });
+  // Scanning cannot be interrupted here, but a run past the budget never counts as inspected.
+  if (Date.now() > deadline)
+    return { ...base, file, format, status: 'unscannable', reason: 'timeout' };
   const decision = decide(findings);
   return {
     name: original.name,

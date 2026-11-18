@@ -8,7 +8,7 @@ import type { Settings } from './settings';
 import type { ActivityEvent } from './activity';
 import { onLanguageChange, t } from './i18n';
 import { createAttachmentGate, type ReviewItem } from './files/gate';
-import { isolatedCopy } from './files/isolate';
+import { isolatedCopy, isolatedInspect } from './files/isolate';
 
 export const VERSION = '0.5.0';
 type Snapshot = { composer: Composer; text: string; route: string; revision: number };
@@ -114,9 +114,15 @@ export function installProtection(adapter: SiteAdapter, initial: Settings) {
     const categories = [...new Set(findings.map((f) => f.type as string))].filter((c) =>
       (CATEGORIES as string[]).includes(c),
     );
-    void browser.runtime.sendMessage({ type: 'boundry-activity', event, categories }).catch(() => {
-      /* Counts are best-effort; protection never waits for them. */
-    });
+    try {
+      void browser.runtime
+        .sendMessage({ type: 'boundry-activity', event, categories })
+        .catch(() => {
+          /* Counts are best-effort; protection never waits for them. */
+        });
+    } catch {
+      /* Throws synchronously once Boundry was reloaded under this page: still show the review. */
+    }
   };
   const showNotice = (c: Composer | null, copy: () => string, timeout: number) => {
     document.querySelector('[data-boundry-notice]')?.remove();
@@ -460,6 +466,7 @@ export function installProtection(adapter: SiteAdapter, initial: Settings) {
     active: () => !disposed && (!ready || settings.enabled),
     terms: () => settings.terms,
     copy: isolatedCopy,
+    inspect: isolatedInspect,
     report,
     delivering: () => {
       // Indicators already present can never be approved by this delivery.

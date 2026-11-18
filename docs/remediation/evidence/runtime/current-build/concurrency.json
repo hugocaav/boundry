@@ -1,0 +1,44 @@
+{
+  "generated": "2026-11-18T19:33:43.844Z",
+  "loops": 3,
+  "jobsPerLoop": 6,
+  "maxRunning": 2,
+  "runs": [
+    {
+      "max": 2,
+      "ms": 695,
+      "results": [
+        "book.boundry-redacted.xlsx",
+        "blocked",
+        "book.boundry-redacted.xlsx",
+        "blocked",
+        "book.boundry-redacted.xlsx",
+        "blocked"
+      ]
+    },
+    {
+      "max": 2,
+      "ms": 689,
+      "results": [
+        "book.boundry-redacted.xlsx",
+        "blocked",
+        "book.boundry-redacted.xlsx",
+        "blocked",
+        "book.boundry-redacted.xlsx",
+        "blocked"
+      ]
+    },
+    {
+      "max": 2,
+      "ms": 690,
+      "results": [
+        "book.boundry-redacted.xlsx",
+        "blocked",
+        "book.boundry-redacted.xlsx",
+        "blocked",
+        "book.boundry-redacted.xlsx",
+        "blocked"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "generated": "2026-11-18T19:34:14.848Z",
+  "loops": 6,
+  "reasons": [
+    "no Word document copy: the isolated sanitizer stopped while building the copy",
+    "no PDF copy: the isolated sanitizer stopped while building the copy",
+    "no Excel workbook copy: the isolated sanitizer stopped while building the copy",
+    "no Word document copy: the isolated sanitizer stopped while building the copy",
+    "no PDF copy: the isolated sanitizer stopped while building the copy",
+    "no Excel workbook copy: the isolated sanitizer stopped while building the copy"
+  ]
+}
