@@ -106,7 +106,7 @@ expanded,DOCX-EMAIL,docx,warning,False,preview,native,thumbnail_removed metadata
 expanded,DOCX-PASSWORD,docx,blocked,False,preview,native,thumbnail_removed metadata_removed,,PASS,,,,"{""binary"": [], ""inline_shapes"": 0, ""media"": [], ""parts"": [], ""tables"": [[2, 2]]}"
 expanded,DOCX-TOKEN,docx,blocked,False,preview,native,thumbnail_removed metadata_removed,,PASS,,,,"{""binary"": [], ""inline_shapes"": 0, ""media"": [], ""parts"": [], ""tables"": [[2, 2]]}"
 expanded,DOCX-MASKED,docx,clean,False,preview,native,thumbnail_removed metadata_removed,,PASS,,,,"{""binary"": [], ""inline_shapes"": 0, ""media"": [], ""parts"": [], ""tables"": [[2, 2]]}"
-expanded,DOCX-COMPACT_PHONE,docx,clean,False,preview,native,thumbnail_removed metadata_removed,,PASS,2025550147,,,"{""binary"": [], ""inline_shapes"": 0, ""media"": [], ""parts"": [], ""tables"": [[2, 2]]}"
+expanded,DOCX-COMPACT_PHONE,docx,warning,False,preview,native,thumbnail_removed metadata_removed,,PASS,,,,"{""binary"": [], ""inline_shapes"": 0, ""media"": [], ""parts"": [], ""tables"": [[2, 2]]}"
 expanded,DOCX-MIXED,docx,blocked,False,preview,native,thumbnail_removed metadata_removed,,PASS,,,,"{""binary"": [], ""inline_shapes"": 0, ""media"": [], ""parts"": [], ""tables"": [[2, 2]]}"
 expanded,PDF-CLEAN,pdf,clean,True,,original,,,,,,,
 expanded,PDF-SSN,pdf,blocked,True,,native,values_blacked_out metadata_removed,,PASS,,,,"{""pages"": 20}"
@@ -116,7 +116,7 @@ expanded,PDF-EMAIL,pdf,warning,True,,native,values_blacked_out metadata_removed,
 expanded,PDF-PASSWORD,pdf,blocked,True,,native,values_blacked_out metadata_removed,,PASS,,,,"{""pages"": 20}"
 expanded,PDF-TOKEN,pdf,blocked,True,,native,values_blacked_out metadata_removed,,PASS,,,,"{""pages"": 20}"
 expanded,PDF-MASKED,pdf,clean,True,,original,,,,,,,
-expanded,PDF-COMPACT_PHONE,pdf,clean,True,,original,,,,,,,
+expanded,PDF-COMPACT_PHONE,pdf,warning,True,,native,values_blacked_out metadata_removed,,PASS,,,,"{""pages"": 20}"
 expanded,PDF-MIXED,pdf,blocked,True,,native,values_blacked_out metadata_removed,,PASS,,,,"{""pages"": 20}"
 expanded,XLSX-CLEAN,xlsx,clean,True,,original,,,,,,,
 expanded,XLSX-SSN,xlsx,blocked,True,,native,metadata_removed formulas_recalculated,,PASS,,,,"{""binary"": [], ""charts"": 0, ""images"": 0, ""media"": [], ""sheets"": [""Transactions"", ""Internal notes"", ""Summary""]}"
@@ -126,5 +126,5 @@ expanded,XLSX-EMAIL,xlsx,warning,True,,native,metadata_removed formulas_recalcul
 expanded,XLSX-PASSWORD,xlsx,blocked,True,,native,metadata_removed formulas_recalculated,,PASS,,,,"{""binary"": [], ""charts"": 0, ""images"": 0, ""media"": [], ""sheets"": [""Transactions"", ""Internal notes"", ""Summary""]}"
 expanded,XLSX-TOKEN,xlsx,blocked,True,,native,metadata_removed formulas_recalculated,,PASS,,,,"{""binary"": [], ""charts"": 0, ""images"": 0, ""media"": [], ""sheets"": [""Transactions"", ""Internal notes"", ""Summary""]}"
 expanded,XLSX-MASKED,xlsx,clean,True,,original,,,,,,,
-expanded,XLSX-COMPACT_PHONE,xlsx,clean,True,,original,,,,,,,
+expanded,XLSX-COMPACT_PHONE,xlsx,warning,True,,native,metadata_removed formulas_recalculated,,PASS,,,,"{""binary"": [], ""charts"": 0, ""images"": 0, ""media"": [], ""sheets"": [""Transactions"", ""Internal notes"", ""Summary""]}"
 expanded,XLSX-MIXED,xlsx,blocked,True,,native,metadata_removed formulas_recalculated,,PASS,,,,"{""binary"": [], ""charts"": 0, ""images"": 0, ""media"": [], ""sheets"": [""Transactions"", ""Internal notes"", ""Summary""]}"
