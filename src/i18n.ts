@@ -133,7 +133,11 @@ const en = {
   limit_unverified: 'the copy could not be verified',
   limit_too_large: 'the copy would exceed the size limits',
   limit_timeout: 'building the copy took too long',
-  limit_isolation: 'the isolated sanitizer is unavailable',
+  limit_context_invalidated: 'Boundry was updated or reloaded; refresh this page to create copies',
+  limit_init: 'the isolated sanitizer could not start',
+  limit_messaging: 'the isolated sanitizer did not respond',
+  limit_processing: 'the isolated sanitizer stopped while building the copy',
+  limit_cancelled: 'the copy was cancelled',
   fileSanitizedNote:
     'A text-only copy is a new file built from the inspected text: sensitive values are replaced, and layout, images and embedded objects are removed. Files that could not be inspected are never attached.',
   fileChecking: 'Checking file locally…',
@@ -300,7 +304,12 @@ const es: typeof en = {
   limit_unverified: 'no se pudo verificar la copia',
   limit_too_large: 'la copia superaría los límites de tamaño',
   limit_timeout: 'crear la copia tardó demasiado',
-  limit_isolation: 'el saneador aislado no está disponible',
+  limit_context_invalidated:
+    'Boundry se actualizó o se recargó; actualiza esta página para crear copias',
+  limit_init: 'el saneador aislado no pudo iniciarse',
+  limit_messaging: 'el saneador aislado no respondió',
+  limit_processing: 'el saneador aislado se detuvo al crear la copia',
+  limit_cancelled: 'se canceló la copia',
   fileSanitizedNote:
     'Una copia solo de texto es un archivo nuevo creado a partir del texto revisado: los datos sensibles se reemplazan y se quitan el diseño, las imágenes y los objetos incrustados. Los archivos que no se pudieron revisar nunca se adjuntan.',
   fileChecking: 'Revisando el archivo en este dispositivo…',

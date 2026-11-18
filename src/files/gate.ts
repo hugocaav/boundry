@@ -27,6 +27,8 @@ export interface GateDeps {
   terms(): readonly string[];
   notify(kind: 'checking' | 'clean' | 'busy' | 'done'): void;
   review(items: ReviewItem[], actions: ReviewActions): void;
+  /** Inspects one file (in an isolated, terminable context in the extension); in-page otherwise. */
+  inspect?(file: File, terms: readonly string[], signal: AbortSignal): Promise<FileInspection>;
   /** Builds a verified copy (in an isolated, terminable context in the extension). */
   copy?(
     item: FileInspection,
@@ -113,7 +115,15 @@ export function createAttachmentGate(deps: GateDeps) {
             scanComplete: false,
             findings: [],
           });
-      else for (const f of list) items.push(await inspectFile(f, deps.terms()));
+      else
+        for (const f of list) {
+          items.push(
+            await (deps.inspect
+              ? deps.inspect(f, deps.terms(), signal)
+              : inspectFile(f, deps.terms())),
+          );
+          if (id !== attempt) return;
+        }
       if (id !== attempt) return;
       const original = (i: ReviewItem) => i.status === 'clean' && i.scanComplete;
       if (items.every(original)) {
