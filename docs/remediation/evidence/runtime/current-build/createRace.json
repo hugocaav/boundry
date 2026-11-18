@@ -1,0 +1,11 @@
+{
+  "generated": "2026-11-18T19:34:08.428Z",
+  "loops": 5,
+  "serviceWorkerCreate": [
+    "Offscreen document closed before fully loading.",
+    "Offscreen document closed before fully loading.",
+    "Offscreen document closed before fully loading.",
+    "Offscreen document closed before fully loading.",
+    "Offscreen document closed before fully loading."
+  ]
+}

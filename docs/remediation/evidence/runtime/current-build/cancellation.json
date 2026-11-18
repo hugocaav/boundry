@@ -1,0 +1,22 @@
+{
+  "generated": "2026-11-18T19:33:48.466Z",
+  "loops": 4,
+  "observed": [
+    {
+      "jobsWhileRunning": 1,
+      "jobsAfter": 0
+    },
+    {
+      "jobsWhileRunning": 1,
+      "jobsAfter": 0
+    },
+    {
+      "jobsWhileRunning": 1,
+      "jobsAfter": 0
+    },
+    {
+      "jobsWhileRunning": 1,
+      "jobsAfter": 0
+    }
+  ]
+}
