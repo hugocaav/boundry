@@ -120,27 +120,41 @@ export interface DocxOptions {
   footer?: string;
   comments?: string;
   title?: string;
-  media?: boolean;
+  media?: boolean; // an inline picture (word/media/image1.png) after the body
   macro?: boolean;
   link?: string;
   extra?: Zippable;
 }
 
+// A real 1x1 PNG.
+export const PNG = Uint8Array.from(
+  atob(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+  ),
+  (c) => c.charCodeAt(0),
+);
+const NS_R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+/** A Word picture as Word writes it (w:drawing > wp:inline > pic:pic); `blip` is the a:blip. */
+export const docxPicture = (blip = `<a:blip r:embed="rIdImg"/>`) =>
+  `<w:r><w:drawing><wp:inline xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><wp:extent cx="9525" cy="9525"/><wp:docPr id="1" name="Picture 1" descr="Badge photo"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="0" name="image1.png"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill xmlns:r="${NS_R}">${blip}<a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="9525" cy="9525"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
+
 export function makeDocx(o: DocxOptions): Uint8Array {
   const files: Zippable = {
     '[Content_Types].xml': strToU8(
-      `${head}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>`,
+      `${head}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>${o.media ? '<Default Extension="png" ContentType="image/png"/>' : ''}<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>`,
     ),
     '_rels/.rels': strToU8(
       `${head}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`,
     ),
-    'word/document.xml': strToU8(`${head}<w:document ${W}><w:body>${o.body}</w:body></w:document>`),
+    'word/document.xml': strToU8(
+      `${head}<w:document ${W}><w:body>${o.body}${o.media ? `<w:p>${docxPicture()}</w:p>` : ''}</w:body></w:document>`,
+    ),
     'word/_rels/document.xml.rels': strToU8(
       `${head}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${
         o.link
           ? `<Relationship Id="rId9" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="${xml(o.link)}" TargetMode="External"/>`
           : ''
-      }</Relationships>`,
+      }${o.media ? `<Relationship Id="rIdImg" Type="${NS_R}/image" Target="media/image1.png"/>` : ''}</Relationships>`,
     ),
   };
   if (o.header) files['word/header1.xml'] = strToU8(`${head}<w:hdr ${W}>${o.header}</w:hdr>`);
@@ -153,8 +167,7 @@ export function makeDocx(o: DocxOptions): Uint8Array {
     files['docProps/core.xml'] = strToU8(
       `${head}<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>${xml(o.title)}</dc:title><dc:creator>Boundry demo</dc:creator></cp:coreProperties>`,
     );
-  if (o.media)
-    files['word/media/image1.png'] = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0, 0, 0, 0]);
+  if (o.media) files['word/media/image1.png'] = PNG;
   if (o.macro) files['word/vbaProject.bin'] = new Uint8Array([0xd0, 0xcf, 0x11, 0xe0]);
   return zipSync({ ...files, ...o.extra });
 }

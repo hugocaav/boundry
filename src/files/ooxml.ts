@@ -172,6 +172,15 @@ export function decodeXmlPart(bytes: Uint8Array): string | null {
 
 /** XML parts of an Office package (VML drawings, e.g. Excel comment shapes, are XML too). */
 export const XML_PART = /\.(xml|rels|vml)$/i;
+/**
+ * Parts that only serve previews and printing, never inspected: the thumbnail is a picture of the
+ * first page (possibly of an earlier version; reading it would need OCR) and printer settings are
+ * an opaque driver structure (DEVMODE). Copies drop both.
+ */
+export const THUMBNAIL = /^docProps\/thumbnail\.\w+$/i;
+export const PRINTER = /\/printerSettings\/[^/]+\.bin$/i;
+/** Pictures stored in the package (copies drop them with every reference). */
+export const PICTURE = /\/media\/[^/]+\.(png|jpe?g|gif|bmp|tiff?|emf|wmf|svg|webp|ico)$/i;
 
 export async function extractOoxml(bytes: Uint8Array, budget: Budget): Promise<Extraction> {
   // Pass 1: the central directory only (strict, see zip.ts). Nothing is inflated yet.
@@ -225,7 +234,6 @@ export async function extractOoxml(bytes: Uint8Array, budget: Budget): Promise<E
       yielded = Date.now();
     }
   }
-  const undecodable = partNames.some((n) => !parts.has(n));
   const names = [...parts.keys()];
   const read = (n: string) => parts.get(n) ?? '';
   const shared =
@@ -273,10 +281,10 @@ export async function extractOoxml(bytes: Uint8Array, budget: Budget): Promise<E
     if (!ok) uninspectable.push(`${n}#gfxdata`);
     hidden.push(xmlEverything(rest), ...inner.map(xmlEverything));
   }
-  const macro = uninspectable.some((n) => /vbaProject\.bin$/i.test(n));
-  const foreign = uninspectable.some((n) => !XML_PART.test(n));
   // OOXML never needs a DTD; a part that declares one could expand entities we do not.
   for (const n of names) if (hasDoctype(read(n)) || illFormed.has(n)) uninspectable.push(n);
+  // The reason names the most significant gap: content beyond the preview parts comes first.
+  const gaps = uninspectable.filter((n) => !THUMBNAIL.test(n) && !PRINTER.test(n));
   return {
     format: kind,
     text,
@@ -285,10 +293,14 @@ export async function extractOoxml(bytes: Uint8Array, budget: Budget): Promise<E
     uninspected: uninspectable,
     reason: !uninspectable.length
       ? undefined
-      : macro
-        ? 'macros'
-        : (undecodable || illFormed.size) && !foreign
-          ? 'unreadable'
-          : 'embedded',
+      : !gaps.length
+        ? 'preview'
+        : gaps.some((n) => /vbaProject\.bin$/i.test(n))
+          ? 'macros'
+          : gaps.every((n) => XML_PART.test(n))
+            ? 'unreadable'
+            : gaps.every((n) => PICTURE.test(n))
+              ? 'images'
+              : 'embedded',
   };
 }

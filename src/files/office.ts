@@ -1,6 +1,6 @@
 import { placeholder, redact } from '../core/redactor';
 import { refuse, CopyError, needles, type Built, type CopyChange } from './copy';
-import { xmlEverything, XML_PART } from './ooxml';
+import { PICTURE, PRINTER, THUMBNAIL, xmlEverything, XML_PART } from './ooxml';
 import { mainPart, PackageError, readPackage, relsPartOf, writePackage, type Package } from './opc';
 import { absent, applyEdit, editsFor, emptyView, push, scan, type View } from './textmap';
 import { decodeXml, escapeAttribute, escapeText, tagAttributes, type Token } from './xml';
@@ -11,8 +11,8 @@ import { listZip, ZipError } from './zip';
  * strictly and rewritten only where a value was found: text nodes are edited in place (a value
  * split across runs is one value), attribute values and other character data are redacted or the
  * element holding them is removed, and parts that cannot be inspected are either removed with
- * every reference to them (thumbnails, printer settings; pictures and chart workbooks in Excel
- * and PowerPoint) or make the copy unavailable. Unchanged parts keep their exact bytes.
+ * every reference to them (thumbnails, printer settings, pictures; chart workbooks in Excel and
+ * PowerPoint) or make the copy unavailable. Unchanged parts keep their exact bytes.
  */
 export type OfficeFormat = 'docx' | 'xlsx' | 'pptx';
 export const MAIN_TYPES: Record<OfficeFormat, string> = {
@@ -105,9 +105,6 @@ const DROP_ON_FINDING = new Set([
 // breaking references, so the copy is refused instead (a relationship's internal Target too).
 const STRUCTURAL =
   /^(xmlns(:.*)?|mc:Ignorable|mc:ProcessContent|mc:MustUnderstand|Id|Type|PartName|ContentType|Extension|r:id|r:embed|r:link|r:pict|r|ref|sqref|si|s|t)$/;
-const THUMBNAIL = /^docProps\/thumbnail\.\w+$/i;
-const PRINTER = /\/printerSettings\/[^/]+\.bin$/i;
-const IMAGE = /\.(png|jpe?g|gif|bmp|tiff?|emf|wmf|svg|webp|ico)$/i;
 const EXTERNAL_DATA =
   /^xl\/(externalLinks|pivotCache|pivotTables|queryTables|model|connections\.xml)/i;
 
@@ -482,6 +479,58 @@ function applyEdits(ctx: Ctx, edits: ReturnType<typeof editsFor>) {
   return new Set([...cells.values()].map((c) => `${c.part.name}#${c.open}`));
 }
 
+// Namespaces by their usual prefix (transitional and strict URIs; '' = unprefixed SpreadsheetML).
+const OOXML_NS: Record<string, string> = {
+  'drawingml/main': 'a',
+  'drawingml/picture': 'pic',
+  'drawingml/spreadsheetDrawing': 'xdr',
+  'drawingml/chart': 'c',
+  'presentationml/main': 'p',
+  'wordprocessingml/main': 'w',
+  'spreadsheetml/main': '',
+  'officeDocument/relationships': 'r',
+};
+const OTHER_NS: Record<string, string> = {
+  'urn:schemas-microsoft-com:vml': 'v',
+  'urn:schemas-microsoft-com:office:office': 'o',
+};
+const prefixOf = (uri: string) => {
+  const m =
+    /^http:\/\/(?:schemas\.openxmlformats\.org\/(\w+)\/2006|purl\.oclc\.org\/ooxml\/(\w+))\/(\w+)$/.exec(
+      uri,
+    );
+  return m ? OOXML_NS[`${m[1] ?? m[2]}/${m[3]}`] : OTHER_NS[uri];
+};
+/**
+ * Element and attribute names of a part rewritten with the usual prefix of their namespace, so a
+ * default namespace or an unusual prefix is recognized (other namespaces get a "?" prefix). Each
+ * attribute is [usual name, value, name as written].
+ */
+function resolved(p: Part) {
+  const names: string[] = [];
+  const attrs: [string, string, string][][] = [];
+  const scopes: Map<string, string>[] = [new Map()];
+  p.tokens.forEach((t, i) => {
+    if (t.kind === 'close') scopes.pop();
+    if (t.kind !== 'open' && t.kind !== 'empty') return;
+    const scope = new Map(scopes.at(-1));
+    const list = tagAttributes(t.raw);
+    for (const [n, v] of list)
+      if (n === 'xmlns' || n.startsWith('xmlns:')) scope.set(n.slice(6), v);
+    const usual = (n: string, element: boolean) => {
+      const colon = n.indexOf(':');
+      if (colon < 0 && !element) return n; // unprefixed attributes have no namespace
+      const prefix = prefixOf(scope.get(colon < 0 ? '' : n.slice(0, colon)) ?? '');
+      const local = n.slice(colon + 1);
+      return prefix === undefined ? `?${n}` : prefix ? `${prefix}:${local}` : local;
+    };
+    names[i] = usual(t.name, true);
+    attrs[i] = list.map(([n, v]) => [usual(n, false), v, n]);
+    if (t.kind === 'open') scopes.push(scope);
+  });
+  return { names, attrs };
+}
+
 /** Remove dropped parts' relationships, content-type overrides and the elements using them. */
 function unreference(ctx: Ctx) {
   const removedIds = new Map<string, Set<string>>();
@@ -499,25 +548,39 @@ function unreference(ctx: Ctx) {
     });
     const p = source ? ctx.parts.get(source) : undefined;
     if (!p) continue;
-    p.tokens.forEach((t, i) => {
-      if (t.kind !== 'open' && t.kind !== 'empty') return;
-      const refs = tagAttributes(t.raw).filter(
-        ([n, v]) => /^(r:\w+|o:relid)$/.test(n) && ids.has(v),
-      );
-      if (!refs.length) return;
+    const { names, attrs } = resolved(p);
+    p.tokens.forEach((_t, i) => {
+      const refs = (attrs[i] ?? []).filter(([n, v]) => /^(r:\w+|o:relid)$/.test(n) && ids.has(v));
+      if (!refs.length || p.drops.some(([a, b]) => i >= a && i <= b)) return;
       const up = [...ancestors(p, i)];
-      const named = (re: RegExp) => up.find((a) => re.test(p.tokens[a]!.name));
-      if (t.name === 'pageSetup') {
-        set(p, i, p.out[i]!.replace(/\s+r:id\s*=\s*("[^"]*"|'[^']*')/, ''));
-      } else if (['c:externalData', 'v:imagedata', 'v:fill'].includes(t.name)) drop(p, i);
-      else if (t.name === 'a:blip') {
-        const pic = named(/^p:pic$/);
-        const anchor = named(/^xdr:(twoCellAnchor|oneCellAnchor|absoluteAnchor)$/);
-        const fill = named(/^a:blipFill$/) ?? named(/^p:blipFill$/);
-        if (pic !== undefined) drop(p, pic);
-        else if (anchor !== undefined && named(/^xdr:pic$/) !== undefined) drop(p, anchor);
-        else if (fill !== undefined) {
-          const inBackground = p.tokens[p.parent[fill]!]?.name === 'p:bgPr';
+      const named = (re: RegExp) => up.find((a) => re.test(names[a]!));
+      const name = names[i]!;
+      // A blip's extensions (e.g. the SVG version of a picture) go with the blip.
+      const blip = name === 'a:blip' || named(/^a:blip$/) !== undefined;
+      if (name === 'pageSetup') {
+        const raw = refs
+          .map(([, , r]) => r)
+          .join('|')
+          .replace(/\./g, '\\.');
+        set(p, i, p.out[i]!.replace(new RegExp(`\\s+(${raw})\\s*=\\s*("[^"]*"|'[^']*')`, 'g'), ''));
+      } else if (['c:externalData', 'v:imagedata', 'v:fill'].includes(name)) drop(p, i);
+      else if (blip) {
+        const pic = named(/^(p|xdr|pic):pic$/);
+        const fill = named(/^(a|p):blipFill$/);
+        if (pic !== undefined) {
+          // The picture's frame goes with it when it holds nothing else: an Excel anchor, or a
+          // Word drawing (a picture in a group or canvas leaves the rest of it in place).
+          const holder = p.parent[pic]!;
+          drop(
+            p,
+            /^xdr:\w+Anchor$/.test(names[holder] ?? '')
+              ? holder
+              : names[holder] === 'a:graphicData'
+                ? (named(/^w:drawing$/) ?? refuse('unsupported'))
+                : pic,
+          );
+        } else if (fill !== undefined) {
+          const inBackground = names[p.parent[fill]!] === 'p:bgPr';
           for (let k = fill; k <= p.end[fill]!; k++) set(p, k, '');
           set(
             p,
@@ -589,13 +652,13 @@ function classify(
     } else if (PRINTER.test(n)) {
       dropped.add(n);
       changes.add('printer_settings_removed');
-    } else if (format !== 'docx' && /\/media\//.test(n) && IMAGE.test(n)) {
+    } else if (PICTURE.test(n)) {
       dropped.add(n);
       changes.add('pictures_removed');
     } else if (format !== 'docx' && /\/embeddings\/[^/]+\.xlsx$/i.test(n)) {
       dropped.add(n); // checked below: only chart workbooks may go
       changes.add('chart_data_removed');
-    } else refuse(format === 'docx' && /^word\/media\//i.test(n) ? 'images' : 'embedded');
+    } else refuse('embedded'); // OLE objects, ActiveX, audio/video, fonts…: never dropped silently
   }
 }
 

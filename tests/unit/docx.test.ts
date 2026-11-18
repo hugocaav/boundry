@@ -338,7 +338,14 @@ describe('the reported 11 findings: structural identifiers are not secrets', () 
 
 describe('content that cannot be rewritten safely gets no Word copy', () => {
   it.each([
-    ['pictures', makeDocx({ body: para('SSN 123-45-6789'), media: true }), 'images'],
+    [
+      'media that is not a picture (video)',
+      makeDocx({
+        body: para('SSN 123-45-6789'),
+        extra: { 'word/media/media1.mp4': new Uint8Array([0, 0, 0, 0x18]) },
+      }),
+      'embedded',
+    ],
     ['macros', makeDocx({ body: para('SSN 123-45-6789'), macro: true }), 'macros'],
     [
       'embedded objects',
@@ -393,13 +400,18 @@ describe('content that cannot be rewritten safely gets no Word copy', () => {
     const bytes = makeDocx({ body: para('SSN 123-45-6789 for Project Falcon') });
     expect(sanitizeDocx(bytes, [], ['Project Falcon'])).toEqual({ limit: 'unverified' });
   });
-  it('a partly inspected file is offered no Word copy (only the labelled text fallback)', async () => {
+  it('a picture is removed from the Word copy (never kept uninspected), and reported', async () => {
     const item = await inspectFile(
       file(makeDocx({ body: para('SSN 123-45-6789'), media: true }), 'm.docx'),
       [],
     );
-    // Word pictures are not removed from a Word copy: refused, with the precise reason.
-    expect(await wordCopy(item, [])).toEqual({ limit: 'images' });
+    expect(item).toMatchObject({ scanComplete: false, reason: 'images' });
+    const r = await nativeCopy(item, []);
+    if (!('copy' in r)) throw new Error(r.limit);
+    expect(r.copy.changes).toContain('pictures_removed');
+    const p = parts(new Uint8Array(await r.copy.file.arrayBuffer()));
+    expect(Object.keys(p)).not.toContain('word/media/image1.png');
+    expect(p['word/document.xml']).not.toContain('w:drawing');
   });
   const withThumbnail = () =>
     makeDocx({

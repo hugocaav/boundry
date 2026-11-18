@@ -179,7 +179,7 @@ describe('Word, Excel, PowerPoint', () => {
     ).toMatchObject({
       status: 'clean',
       scanComplete: false,
-      reason: 'embedded',
+      reason: 'images',
     });
     expect(
       await inspectFile(file(makeDocx({ body: para('Hi'), macro: true }), 'm.docm'), []),
