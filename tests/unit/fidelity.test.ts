@@ -315,3 +315,17 @@ describe('Excel drawings written with a default namespace (as openpyxl writes th
     referencesResolve(p);
   });
 });
+
+describe('independent review: unresolved relationship namespace', () => {
+  it('a picture whose r: prefix is bound to an unknown namespace gets no copy, not a dangling one', async () => {
+    const bytes = makeDocx({
+      body:
+        para('Employee SSN: 123-45-6789') +
+        `<w:p>${docxPicture('<a:blip xmlns:r="urn:not-rels" r:embed="rIdImg"/>')}</w:p>`,
+      media: true,
+    });
+    const item = await inspectFile(file(bytes, 'odd.docx'), []);
+    const r = await nativeCopy(item, []);
+    expect(r).toEqual({ limit: 'unsupported' });
+  });
+});

@@ -550,6 +550,13 @@ function unreference(ctx: Ctx) {
     if (!p) continue;
     const { names, attrs } = resolved(p);
     p.tokens.forEach((_t, i) => {
+      // A removed id held by an attribute whose namespace could not be resolved would be left
+      // dangling (a copy Word may call damaged): no copy rather than a broken one.
+      if (
+        !p.drops.some(([a, b]) => i >= a && i <= b) &&
+        (attrs[i] ?? []).some(([n, v]) => n.startsWith('?') && ids.has(v))
+      )
+        refuse('unsupported');
       const refs = (attrs[i] ?? []).filter(([n, v]) => /^(r:\w+|o:relid)$/.test(n) && ids.has(v));
       if (!refs.length || p.drops.some(([a, b]) => i >= a && i <= b)) return;
       const up = [...ancestors(p, i)];
