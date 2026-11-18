@@ -128,6 +128,38 @@ test('approved files still send: delivered, removed and re-added, several at onc
   await expect.poll(() => sends).toEqual([{ text: 'Compare', files: ['b.txt', 'c.txt'] }]);
 });
 
+test('a same-named unchecked attachment arriving with the delivered one is never approved', async ({
+  context,
+  page,
+}) => {
+  const sends = await site(context);
+  await page.goto('https://gemini.google.com/app');
+  // In the same DOM update as the delivered chip, a "Drive" chip with the same name lands first.
+  await page.evaluate(() => {
+    const input = document.querySelector<HTMLInputElement>('#file')!;
+    input.addEventListener('change', () => {
+      const twin = document.querySelector('uploader-file-preview')!.cloneNode(true) as Element;
+      twin.querySelector('button')!.title = 'remove drive copy';
+      twin.querySelector('button')!.addEventListener('click', () => twin.remove());
+      document.querySelector('#previews')!.prepend(twin);
+    });
+  });
+  await page
+    .locator('#file')
+    .setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('Agenda') });
+  await expect(chips(page)).toHaveCount(2);
+  await box(page).fill('Summarize');
+  await box(page).press('Enter');
+  await expect(page.getByRole('dialog')).toContainText(UNCHECKED);
+  await page.keyboard.press('Escape');
+  // Removing the delivered chip must not leave the unchecked twin approved under its name.
+  await page.getByTitle('remove notes.txt').click();
+  await expect(chips(page)).toHaveCount(1);
+  await box(page).press('Enter');
+  await expect(page.getByRole('dialog')).toContainText(UNCHECKED);
+  expect(sends).toEqual([]);
+});
+
 test('an indicator that names no delivered file blocks, with an explanation', async ({
   context,
   page,

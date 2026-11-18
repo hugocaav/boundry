@@ -69,8 +69,20 @@ export function installProtection(adapter: SiteAdapter, initial: Settings) {
     const els = c ? indicators(c) : null;
     if (!els) return;
     const taken = new Set(deliveries.flatMap((d) => d.slots.map((s) => s.el)));
-    for (const el of els.filter((e) => !els.some((o) => o !== e && o.contains(e)))) {
-      if (taken.has(el)) continue;
+    const fresh = els.filter((e) => !els.some((o) => o !== e && o.contains(e)) && !taken.has(e));
+    // A name is only an identity when it is unambiguous: if more new indicators carry a delivered
+    // name than that delivery has free slots for it (e.g. a same-named cloud-drive pick arrived
+    // with it), no indicator can be told apart, so those slots are spent and Send stays blocked
+    // until the user re-attaches through the check.
+    for (const d of deliveries)
+      for (const s of d.slots) {
+        if (s.el || s.spent) continue;
+        const free = d.slots.filter((o) => !o.el && !o.spent && o.name === s.name).length;
+        const candidates = fresh.filter((el) => !d.before.has(el) && names(label(el), s.name));
+        if (candidates.length > free)
+          for (const o of d.slots) if (!o.el && o.name === s.name) o.spent = true;
+      }
+    for (const el of fresh) {
       for (const d of deliveries) {
         if (d.before.has(el)) continue;
         const slot = d.slots.find((s) => !s.el && !s.spent && names(label(el), s.name));
