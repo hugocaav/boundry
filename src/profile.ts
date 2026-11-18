@@ -57,6 +57,18 @@ export function assessDemo(text: string, terms: readonly string[] = []): Assessm
       const value = /["']/.test(text[start - 1] ?? '') ? m[1]! : m[1]!.replace(/[.!?]+$/, '');
       if (value.length >= 12) add(start, start + value.length, 'assigned-token', 'high');
     }
+    // A credential word directly followed by its value, without "=", ":" or "is" ("my api key
+    // aB3dE4fG5hI6"). Without an operator the value itself must look random: 12+ characters
+    // mixing upper case, lower case and digits, so prose ("token expiry", "secret Santa") is not.
+    for (const m of text.matchAll(
+      /\b(?:api[_ -]?(?:key|token)|access[_ -]?token|client[_ -]?secret|token|credential|secret|password|passwd|pwd|credencial|secreto|contraseña|clave(?: de)? api|token de acceso)[ \t]+([A-Za-z0-9_./+~=-]{12,})(?![A-Za-z0-9_./+~=-])/giu,
+    )) {
+      const value = m[1]!.replace(/[.!?]+$/, '');
+      if (value.length >= 12 && /[A-Z]/.test(value) && /[a-z]/.test(value) && /\d/.test(value)) {
+        const start = m.index + m[0].length - m[1]!.length;
+        add(start, start + value.length, 'labelled-token', 'high');
+      }
+    }
     for (const m of text.matchAll(
       /(?<![A-Za-z0-9_-])[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}(?![A-Za-z0-9_-])/g,
     )) {

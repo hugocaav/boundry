@@ -1,3 +1,4 @@
+import { phoneCandidates } from './phone';
 import { ssnCandidates } from './ssn';
 import {
   LABELS,
@@ -88,16 +89,8 @@ export function detect(
     /(?<![\p{L}\p{N}._%+-])[\p{L}\p{N}._%+-]{1,64}@[\p{L}\p{N}](?:[\p{L}\p{N}-]{0,61}[\p{L}\p{N}])?(?:\.[\p{L}\p{N}](?:[\p{L}\p{N}-]{0,61}[\p{L}\p{N}])?){1,8}(?![\p{L}\p{N}_-])/giu,
   ))
     add('email', m.index, m.index + m[0].length, 'email', 'medium');
-  for (const m of text.matchAll(
-    /(?<![\d\w])(?:\+1[ .-]?)?(?:\([2-9]\d{2}\)|[2-9]\d{2})[ .-][2-9]\d{2}[ .-]\d{4}(?!\d)|(?<![\d\w])\+[2-9]\d{9,14}(?!\d)/g,
-  ))
-    add('phone', m.index, m.index + m[0].length, 'identifiable-phone', 'medium');
-  for (const m of text.matchAll(
-    /\b(?:phone|telephone|tel)\s*[:=]?\s*([2-9]\d{2}[2-9]\d{6})(?!\d)/gi,
-  )) {
-    const start = m.index + m[0].lastIndexOf(m[1]!);
-    add('phone', start, start + m[1]!.length, 'context-phone', 'medium');
-  }
+  for (const { start, end, rule } of phoneCandidates(text))
+    add('phone', start, end, rule, 'medium');
   for (const m of text.matchAll(/(?<!\d)(?<!\d[ -])\d(?:[ -]?\d){12,18}(?![ -]?\d)/g)) {
     if (luhn(m[0])) add('payment_card', m.index, m.index + m[0].length, 'luhn-card');
   }
