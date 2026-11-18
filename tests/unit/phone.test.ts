@@ -76,6 +76,16 @@ describe('phone detection: negative controls', () => {
     expect(performance.now() - started).toBeLessThan(2000);
   });
 
+  it.each([
+    ['long "+" digit runs', ('+1' + '2'.repeat(40) + 'x ').repeat(2000)],
+    ['one huge tab-separated row', 'phone\t' + '4155550123\t'.repeat(9000)],
+    ['dense formatted phones', 'Call 303-555-0142; '.repeat(5000)],
+  ])('stays fast on adversarial input: %s', (_name, text) => {
+    const started = performance.now();
+    phones(text.slice(0, 100_000));
+    expect(performance.now() - started).toBeLessThan(500);
+  });
+
   it('a phone column inside a large sheet is found row by row', () => {
     const rows = ['Record\tPhone\tAmount'];
     for (let i = 0; i < 2000; i++) rows.push(`${i}\t${2025550000 + (i % 100)}\t${i % 97}`);

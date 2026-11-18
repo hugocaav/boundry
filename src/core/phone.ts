@@ -19,8 +19,10 @@ const ID_LABEL = new RegExp(ID_WORDS, 'giu');
 const NANP_ONLY = /^(?:\+?1[ .-]?)?[2-9](?!11)\d{2}[2-9]\d{6}$/;
 const FORMATTED_NANP =
   /(?<![\p{L}\p{N}_+])(?:\+1[ .-]?)?(?:\([2-9]\d{2}\)|[2-9]\d{2})[ .-][2-9]\d{2}[ .-]\d{4}(?![\p{L}\p{N}_])/gu;
+// Every group starts with a separator or "(", so a digit run splits one way only (no
+// catastrophic backtracking on long "+" digit runs); the compact form is its own alternative.
 const INTERNATIONAL =
-  /(?<![\p{L}\p{N}_+])\+[1-9]\d{0,2}(?:[ .-]?\(?\d{1,5}\)?){1,6}(?![\p{L}\p{N}_])/gu;
+  /(?<![\p{L}\p{N}_+])(?:\+[1-9]\d{0,2}(?:[ .-]?\(\d{1,4}\)\d{0,6}|[ .-]\d{1,6}){1,6}|\+[1-9]\d{7,14})(?![\p{L}\p{N}_])/gu;
 // Phone-shaped numbers: separated groups of at most six digits, or one compact run.
 const NUMBER =
   /(?<![\p{L}\p{N}_+])(?<!\d[.,/:-])(?:\+?\(?\d{1,6}\)?(?:[ .-]\(?\d{1,6}\)?){1,6}|\+?\d{9,15})(?![\p{L}\p{N}_]|[.,/:-]\d)/gu;
@@ -70,10 +72,16 @@ function labelled(text: string, start: number, end: number): Kind {
  */
 const MAX_ROW = 2_000;
 function header(text: string, start: number, tops: Map<number, number>): Kind {
-  const lineStart = text.lastIndexOf('\n', start - 1) + 1;
-  const lineOf = (s: number) => text.slice(s, (text.indexOf('\n', s) + 1 || text.length + 1) - 1);
+  // Searches are bounded to MAX_ROW characters, so a huge single line costs O(1) per number.
+  const from = Math.max(0, start - MAX_ROW);
+  const back = text.slice(from, start).lastIndexOf('\n');
+  if (back < 0 && from > 0) return null;
+  const lineStart = from + back + 1;
+  const ahead = text.slice(start, lineStart + MAX_ROW + 1).indexOf('\n');
+  if (ahead < 0 && lineStart + MAX_ROW < text.length) return null;
+  const endOf = (s: number) => (text.indexOf('\n', s) + 1 || text.length + 1) - 1;
+  const lineOf = (s: number) => text.slice(s, endOf(s));
   const line = lineOf(lineStart);
-  if (line.length > MAX_ROW) return null;
   const delimiter = line.includes('\t') ? '\t' : line.includes(',') ? ',' : null;
   if (!delimiter) return null;
   const count = line.split(delimiter).length;
@@ -102,8 +110,11 @@ export type PhoneRule =
 
 export function phoneCandidates(text: string): { start: number; end: number; rule: PhoneRule }[] {
   const found: { start: number; end: number; rule: PhoneRule }[] = [];
+  const covered = new Uint8Array(text.length); // first rule to claim a span wins; linear overall
   const add = (start: number, end: number, rule: PhoneRule) => {
-    if (!found.some((f) => f.start < end && start < f.end)) found.push({ start, end, rule });
+    if (covered.subarray(start, end).some(Boolean)) return;
+    covered.fill(1, start, end);
+    found.push({ start, end, rule });
   };
   for (const m of text.matchAll(FORMATTED_NANP))
     add(m.index, m.index + m[0].length, 'identifiable-phone');
