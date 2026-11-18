@@ -3,8 +3,6 @@ import {
   COPY_TIMEOUT_MS,
   INSPECT_TIMEOUT_MS,
   PROTOCOL,
-  fromBase64,
-  toBase64,
   type CopyRequest,
   type CopyResponse,
 } from '../../src/files/protocol';
@@ -46,7 +44,7 @@ function start(id: string, job: Job) {
     if (data.inspection) return finish(id, { ok: true, inspection: data.inspection });
     finish(id, {
       ok: true,
-      data: toBase64(new Uint8Array(data.bytes)),
+      data: data.data,
       name: data.name,
       mime: data.mime,
       format: data.format,
@@ -55,22 +53,15 @@ function start(id: string, job: Job) {
     });
   };
   worker.onerror = worker.onmessageerror = () => finish(id, { ok: false, limit: 'processing' });
-  let bytes: Uint8Array;
-  try {
-    bytes = fromBase64(request.data);
-  } catch {
-    return finish(id, { ok: false, limit: 'messaging' });
-  }
-  worker.postMessage(
-    {
-      kind: request.type,
-      bytes: bytes.buffer,
-      name: request.name,
-      mime: request.mime,
-      terms: request.terms,
-    },
-    [bytes.buffer],
-  );
+  // Base64 is decoded and encoded inside the worker: this thread only relays strings, so it keeps
+  // answering the background's ping even while large files are in flight.
+  worker.postMessage({
+    kind: request.type,
+    data: request.data,
+    name: request.name,
+    mime: request.mime,
+    terms: request.terms,
+  });
 }
 
 browser.runtime.onMessage.addListener((message: unknown, sender) => {

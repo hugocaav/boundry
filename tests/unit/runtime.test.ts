@@ -178,7 +178,6 @@ describe('isolatedInspect', () => {
   it('when the sanitizer cannot be reached, inspects on the page with the same decision', async () => {
     const scripts: Record<string, (() => Promise<unknown>)[]>[] = [
       { 'boundry-copy-ready': [noReceiver, noReceiver] },
-      { 'boundry-copy-ready': [ok(true), ok(true)], 'boundry-inspect': [portClosed, portClosed] },
       { 'boundry-copy-ready': [invalidated] },
     ];
     for (const script of scripts) {
@@ -188,6 +187,15 @@ describe('isolatedInspect', () => {
       expect({ ...r, file: undefined }).toEqual({ ...page, file: undefined });
       expect(r.status).toBe('blocked');
     }
+  });
+  it('a reply lost twice after the job was handed over is withheld, not re-run on the page', async () => {
+    runtime({
+      'boundry-copy-ready': [ok(true), ok(true)],
+      'boundry-inspect': [portClosed, portClosed],
+    });
+    const r = await isolatedInspect(file(), []);
+    expect(r.status).toBe('unscannable');
+    expect(r.scanComplete).toBe(false);
   });
   it.each([
     ['timeout', 'timeout'],

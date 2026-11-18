@@ -1,5 +1,6 @@
 import { defineUnlistedScript } from 'wxt/utils/define-unlisted-script';
 import { inspectFile, nativeCopy } from '../src/files/inspect';
+import { fromBase64, toBase64 } from '../src/files/protocol';
 
 // Runs as a dedicated Worker inside the offscreen document (see offscreen/main.ts). It either
 // inspects the snapshot it receives (the initial review) or builds the same-format copy and
@@ -7,7 +8,7 @@ import { inspectFile, nativeCopy } from '../src/files/inspect';
 // tagged: pdf.js, loaded here, announces itself on the same channel. Nothing is logged.
 type Job = {
   kind: 'boundry-copy' | 'boundry-inspect';
-  bytes: ArrayBuffer;
+  data: string; // base64 snapshot
   name: string;
   mime: string;
   terms: string[];
@@ -18,11 +19,14 @@ export default defineUnlistedScript(() => {
     postMessage(message: unknown, transfer?: Transferable[]): void;
   };
   scope.onmessage = async ({ data }) => {
+    let bytes: Uint8Array<ArrayBuffer>;
     try {
-      const item = await inspectFile(
-        new File([data.bytes], data.name, { type: data.mime }),
-        data.terms,
-      );
+      bytes = fromBase64(data.data);
+    } catch {
+      return scope.postMessage({ boundry: true, ok: false, limit: 'messaging' });
+    }
+    try {
+      const item = await inspectFile(new File([bytes], data.name, { type: data.mime }), data.terms);
       if (data.kind === 'boundry-inspect') {
         // The page keeps its own snapshot: the bytes are not sent back.
         return scope.postMessage({
@@ -33,20 +37,16 @@ export default defineUnlistedScript(() => {
       }
       const r = await nativeCopy(item, data.terms);
       if ('limit' in r) return scope.postMessage({ boundry: true, ok: false, limit: r.limit });
-      const bytes = await r.copy.file.arrayBuffer();
-      scope.postMessage(
-        {
-          boundry: true,
-          ok: true,
-          bytes,
-          name: r.copy.file.name,
-          mime: r.copy.file.type,
-          format: r.copy.format,
-          fidelity: r.copy.fidelity,
-          changes: r.copy.changes,
-        },
-        [bytes],
-      );
+      scope.postMessage({
+        boundry: true,
+        ok: true,
+        data: toBase64(new Uint8Array(await r.copy.file.arrayBuffer())),
+        name: r.copy.file.name,
+        mime: r.copy.file.type,
+        format: r.copy.format,
+        fidelity: r.copy.fidelity,
+        changes: r.copy.changes,
+      });
     } catch {
       scope.postMessage({ boundry: true, ok: false, limit: 'processing' });
     }

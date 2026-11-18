@@ -155,10 +155,11 @@ const wellFormed = (x: Inspected | undefined): x is Inspected =>
  * The initial inspection of one selected file, in the isolated worker. The decision is the same
  * as inspectFile's; the page keeps the snapshot it sent as the only deliverable bytes.
  *
- * When the isolated sanitizer cannot be reached (context_invalidated, init, messaging) the file is
+ * When the isolated sanitizer cannot be started at all (context_invalidated, init) the file is
  * inspected here instead: the identical decision, but with only soft time bounds, and a run past
- * the budget is still unscannable. A timeout, a crash or a cancellation in the worker is never
- * retried on the page (that input would hang the page): the file stays unscannable and withheld.
+ * the budget is still unscannable. Once a job was handed over, a lost reply (messaging, retried
+ * once in the worker), a timeout, a crash or a cancellation is never re-run on the page: that
+ * input may be what stopped the worker, and could hang the page. The file stays withheld.
  */
 export async function isolatedInspect(
   original: File,
@@ -197,7 +198,7 @@ export async function isolatedInspect(
     if (wellFormed(inspection)) return { ...inspection, name: original.name, file };
     return { ...base, file, status: 'unscannable', reason: 'error' };
   }
-  if (retryable(r.limit) || r.limit === 'context_invalidated') return inspectFile(file, terms);
+  if (r.limit === 'init' || r.limit === 'context_invalidated') return inspectFile(file, terms);
   return {
     ...base,
     file,
