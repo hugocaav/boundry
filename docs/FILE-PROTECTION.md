@@ -28,8 +28,8 @@ How it is enforced (`src/files/gate.ts`):
 - After the extension is updated or reloaded, already-open tabs lose protection until they are reloaded (the badge disappears).
 - When protection is switched off, files pass through unchanged (by design).
 - Attachments that appear without passing through the gate (e.g. a cloud picker) have already reached the site. Boundry blocks the recognized Send path and explains why (section "Attachment approval"), but it cannot recall the file.
-- A file added through another channel **with exactly the same name** as a delivered file, while that delivery's own indicator has not appeared yet, takes the delivered file's slot. Indicators are identified by name; a site that shows truncated or no names gets every Send with attachments blocked (identity cannot be established).
-- **Inspection** of the original still runs on the page's thread: a timeout cancels it between steps, and a single synchronous step is bounded by the size limits, not by a timer. **Copies** are different: they are built and verified in a worker that is terminated on timeout (section "Isolation").
+- A file added through another channel **with exactly the same name** as a delivered file, in an _earlier_ DOM update than the delivery's own indicator, takes the delivered file's slot. (0.5.1: when both arrive in the same update the slot is spent and Send stays blocked.) Indicators are identified by name; a site that shows truncated or no names gets every Send with attachments blocked (identity cannot be established).
+- **Inspection** of the original runs in the same terminable worker as copies (0.5.1, 30 s from receipt). Only when the sanitizer cannot be started at all (extension reloaded under the tab, offscreen document cannot be created) is the file inspected on the page, with the same decision but only soft time bounds; a run past the deadline is unscannable. Once a job was handed to the worker, a lost reply, timeout, crash or cancellation leaves the file withheld.
 
 ## 3. Architecture
 
@@ -103,7 +103,7 @@ The 0.4.4 approval followed indicator **counts** in a timing window, so an attac
 
 ### Isolation
 
-Copies are built and verified in a dedicated Worker inside the extension's offscreen document (MV3 `offscreen` permission, reason `WORKERS`), never on the AI site's page thread. Each job has its own worker; it is **terminated** after 60 s or when its attempt is cancelled (settings change, teardown), so a stuck transformation cannot hang the page. If the isolated sanitizer is unavailable, no copy is offered (`isolation`).
+Inspection and copies run in a dedicated Worker inside the extension's offscreen document (MV3 `offscreen` permission, reason `WORKERS`), never on the AI site's page thread. Each job has its own worker (at most two at once, others queue); it is **terminated** at its budget (inspection 30 s, copy 60 s, counted from receipt) or when its attempt is cancelled, so a stuck parse or transformation cannot hang the page. Before each job the background checks that the document exists and answers a ping from the same build; a dead or foreign document is replaced once, and start-up or transport failures are retried once. When no copy can be made the review says why: Boundry was updated or reloaded (refresh the page), the sanitizer could not start, did not respond, stopped while building the copy, the copy was cancelled, or timed out. Base64 transport is decoded inside the worker.
 
 ### Package hardening (shared by all Office copies)
 
@@ -111,7 +111,7 @@ Lossless tokenization (tokens must concatenate back to the part); well-formednes
 
 ### Word (`.docx`)
 
-As in 0.4.x (unchanged behavior): text nodes edited in place, split runs, tracked changes (both versions), tables, headers/footers, notes, comments, text boxes, hyperlinks (display text and target), fields, alt text; author/last-modified-by/company/manager removed, comment/revision authors anonymized, `o:gfxdata` and thumbnail dropped. Pictures, embedded objects, macros, signatures, templates: no Word copy. 0.5.0: a Word file whose only uninspected part is its thumbnail (Office's picture of page one) now gets a Word copy without it (the original stays partly inspected and is never delivered).
+As in 0.4.x (unchanged behavior): text nodes edited in place, split runs, tracked changes (both versions), tables, headers/footers, notes, comments, text boxes, hyperlinks (display text and target), fields, alt text; author/last-modified-by/company/manager removed, comment/revision authors anonymized, `o:gfxdata` and thumbnail dropped. 0.5.1: pictures (inline, anchored, in groups, VML, SVG, linked) are removed with their relationships and drawing (`pictures_removed`); a VML picture leaves an empty shape frame, and alt text without a detected value stays. A picture in a holder Boundry does not recognize, or bound through an unknown namespace, refuses the copy. Embedded objects, video/audio, chart workbooks, macros, signatures, templates: no Word copy. 0.5.0: a Word file whose only uninspected part is its thumbnail (Office's picture of page one) now gets a Word copy without it (the original stays partly inspected and is never delivered).
 
 ### Excel (`.xlsx`)
 
@@ -149,7 +149,7 @@ As in 0.4.x (unchanged behavior): text nodes edited in place, split runs, tracke
 
 | Input                                    | "Attach sanitized copy" delivers   | Fidelity  | Text-only alternative (separate action) |
 | ---------------------------------------- | ---------------------------------- | --------- | --------------------------------------- |
-| DOCX                                     | `.docx`                            | layout    | `.md` if no Word copy                   |
+| DOCX                                     | `.docx` (pictures removed if any)  | layout    | `.md` if no Word copy                   |
 | XLSX                                     | `.xlsx`                            | structure | `.md` if no Excel copy                  |
 | PPTX                                     | `.pptx` (pictures removed if any)  | layout    | `.md` if no PowerPoint copy             |
 | PDF (supported subset)                   | `.pdf`, values removed and boxed   | layout    | `.md` if no PDF copy                    |
@@ -163,19 +163,20 @@ As in 0.4.x (unchanged behavior): text nodes edited in place, split runs, tracke
 
 Legend: VERIFIED = automated tests on the real built extension (modeled pages) and/or unit tests with real parsers, plus application opening where stated; PARTIAL = works with stated gaps; UNSUPPORTED = deliberately blocked; UNTESTED = no evidence.
 
-| Format                                                     | Inspection                   | Same-format copy                       | Opened in the application     | Secure delivery (modeled sites) | Live providers |
-| ---------------------------------------------------------- | ---------------------------- | -------------------------------------- | ----------------------------- | ------------------------------- | -------------- |
-| PDF (text layer, supported fonts)                          | VERIFIED                     | VERIFIED (layout-preserving redaction) | Word 16 (text), pdf.js render | VERIFIED                        | UNTESTED       |
-| PDF with images / scans / unsupported fonts / scripts      | PARTIAL (original withheld)  | UNSUPPORTED (text-only copy, labelled) | —                             | VERIFIED                        | UNTESTED       |
-| DOCX                                                       | VERIFIED                     | VERIFIED                               | Word 16, no repair            | VERIFIED                        | UNTESTED       |
-| DOCX with pictures/objects/macros/signature                | PARTIAL                      | UNSUPPORTED (text-only copy, labelled) | —                             | VERIFIED                        | UNTESTED       |
-| XLSX (incl. hidden sheets, formulas, notes, charts)        | VERIFIED                     | VERIFIED                               | Excel 16, no repair           | VERIFIED                        | UNTESTED       |
-| XLSX with external data / pivots / macros / objects        | VERIFIED                     | UNSUPPORTED (text-only copy, labelled) | —                             | VERIFIED                        | UNTESTED       |
-| PPTX (incl. masters, notes, hidden slides, charts)         | VERIFIED                     | VERIFIED (pictures removed)            | PowerPoint 16, no repair      | VERIFIED                        | UNTESTED       |
-| PPTX with video/audio/OLE/fonts/macros                     | PARTIAL                      | UNSUPPORTED (text-only copy, labelled) | —                             | VERIFIED                        | UNTESTED       |
-| CSV/TSV, JSON, JSON Lines                                  | VERIFIED (content-validated) | VERIFIED                               | parsed                        | VERIFIED                        | UNTESTED       |
-| TXT, Markdown, logs, code                                  | VERIFIED                     | VERIFIED                               | —                             | VERIFIED                        | UNTESTED       |
-| Encrypted OOXML/PDF, .doc/.xls/.ppt, RTF, images, archives | UNSUPPORTED (unscannable)    | —                                      | —                             | VERIFIED (blocked)              | UNTESTED       |
+| Format                                                     | Inspection                   | Same-format copy                       | Opened in the application        | Secure delivery (modeled sites) | Live providers |
+| ---------------------------------------------------------- | ---------------------------- | -------------------------------------- | -------------------------------- | ------------------------------- | -------------- |
+| PDF (text layer, supported fonts)                          | VERIFIED                     | VERIFIED (layout-preserving redaction) | Word 16 (text), pdf.js render    | VERIFIED                        | UNTESTED       |
+| PDF with images / scans / unsupported fonts / scripts      | PARTIAL (original withheld)  | UNSUPPORTED (text-only copy, labelled) | —                                | VERIFIED                        | UNTESTED       |
+| DOCX                                                       | VERIFIED                     | VERIFIED                               | Word 16, no repair               | VERIFIED                        | UNTESTED       |
+| DOCX with pictures (0.5.1)                                 | PARTIAL (original withheld)  | VERIFIED (pictures removed)            | UNVERIFIED (Python readers only) | VERIFIED                        | UNTESTED       |
+| DOCX with objects/macros/signature                         | PARTIAL                      | UNSUPPORTED (text-only copy, labelled) | —                                | VERIFIED                        | UNTESTED       |
+| XLSX (incl. hidden sheets, formulas, notes, charts)        | VERIFIED                     | VERIFIED                               | Excel 16, no repair              | VERIFIED                        | UNTESTED       |
+| XLSX with external data / pivots / macros / objects        | VERIFIED                     | UNSUPPORTED (text-only copy, labelled) | —                                | VERIFIED                        | UNTESTED       |
+| PPTX (incl. masters, notes, hidden slides, charts)         | VERIFIED                     | VERIFIED (pictures removed)            | PowerPoint 16, no repair         | VERIFIED                        | UNTESTED       |
+| PPTX with video/audio/OLE/fonts/macros                     | PARTIAL                      | UNSUPPORTED (text-only copy, labelled) | —                                | VERIFIED                        | UNTESTED       |
+| CSV/TSV, JSON, JSON Lines                                  | VERIFIED (content-validated) | VERIFIED                               | parsed                           | VERIFIED                        | UNTESTED       |
+| TXT, Markdown, logs, code                                  | VERIFIED                     | VERIFIED                               | —                                | VERIFIED                        | UNTESTED       |
+| Encrypted OOXML/PDF, .doc/.xls/.ppt, RTF, images, archives | UNSUPPORTED (unscannable)    | —                                      | —                                | VERIFIED (blocked)              | UNTESTED       |
 
 ### Application-opening and rendering evidence (2026-11-16)
 
@@ -230,5 +231,6 @@ npm run demo
 
 ## 9. Release notes
 
+- **0.5.1 (remediation, see `docs/remediation/`):** phone recognition for spaced international, labelled and column-header numbers and a lone compact NANP number (`src/core/phone.ts`); labelled short tokens without an operator; precise `preview` reason for thumbnail/printer-settings-only gaps, with wording that never presents a partial inspection as clean; Word copies remove pictures instead of falling back to Markdown; drawings with a default namespace (XLSX) no longer refuse the copy; initial inspection in the terminable worker; offscreen ping handshake, single retry and structured failure codes; same-name attachment ambiguity fails closed.
 - **0.5.0:** same-format copies for XLSX, PPTX, PDF (subset), CSV, JSON, JSON Lines and text, on a shared contract with independent verification; copies built in a terminable offscreen worker; strict ZIP/XML/package reading (actual inflated sizes); attachment approval by identity (count window, same-count swap and ambiguous Send fixed); review lines per file (format, fidelity, changes, limits, text-only alternative) and separate actions for text-only copies (EN/ES). New runtime dependency: `@cantoo/pdf-lib@2.11.1` (MIT; maintained fork of pdf-lib, which last released in 2022). MuPDF (true redaction API) was not used: AGPL-3.0. New permission: `offscreen`.
 - **0.4.0 (historical):** universal attachment quarantine; PDF/DOCX/XLSX/PPTX extraction; byte-level type identification; resource limits; verified sanitized copies; per-file review dialog; demo upload receiver. Dependencies `pdfjs-dist@6.4.299` (Apache-2.0) and `fflate@0.8.3` (MIT).

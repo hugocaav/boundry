@@ -15,12 +15,12 @@ PARTIAL, UNVERIFIED, BLOCKED, NOT_APPLICABLE.
   part.
 - **Files.** `src/core/phone.ts` (new), `src/core/detector.ts`, `docs/TECHNICAL-REPORT.md` §3.1.
 - **Solution.** Four documented rules: separated NANP; `+` international (8–15 digits, with
-  separators; 10–15 without); a 9–15 digit number whose *nearest* label in the same sentence/row is
+  separators; 10–15 without); a 9–15 digit number whose _nearest_ label in the same sentence/row is
   a telephone word, or whose table column header (tab, comma, single column) is one — identifier
   labels (invoice, order, account, ID, ref, `#`…) win when nearer, dates never match, and broad
   words (call, contact, SMS) only vouch for phone-shaped numbers; a text that is only a compact
   NANP number. No fixture values are referenced.
-- **Tests.** `tests/unit/phone.test.ts` (64 cases: supported formats, the five evaluation misses,
+- **Tests.** `tests/unit/phone.test.ts` (58 tests: supported formats, the five evaluation misses,
   21 negative controls, 2,000-row ID and phone columns, adversarial inputs, deny-list separation,
   independent-review regressions).
 - **Validation.** Policy matrix 28/28 (was 26/28). 99-file corpus 99/99, 30-file corpus 30/30
@@ -98,13 +98,13 @@ PARTIAL, UNVERIFIED, BLOCKED, NOT_APPLICABLE.
   document created while its script chunk was missing stays listener-less until reload. The
   evaluator ran `npm run verify` (which rebuilds `.output/chrome-mv3`, the folder Edge loads) in
   that session, so this is the best-matching cause, but it was not demonstrated in Edge. Also
-  reproduced: (a) orphaned content script after reload — 0.5.0 showed *no* dialog at all; (c)
+  reproduced: (a) orphaned content script after reload — 0.5.0 showed _no_ dialog at all; (c)
   createDocument race; (d) unresponsive document; (f) document closed mid-job. (e) SW suspension
   was not a cause. (g) Edge-specific behaviour UNVERIFIED.
 - **Files.** `entrypoints/background.ts`, `entrypoints/offscreen/main.ts`,
   `entrypoints/sanitizer.ts`, `src/files/isolate.ts`, `src/files/protocol.ts` (new),
   `src/files/copy.ts`, `src/protection.ts`, `src/i18n.ts`.
-- **Solution.** Readiness = document exists *and* answers a protocol ping; create races tolerated
+- **Solution.** Readiness = document exists _and_ answers a protocol ping; create races tolerated
   by re-checking; a dead/foreign document is closed and recreated once; one bounded retry for
   `init`/`messaging` only; at most two workers, the rest queue; base64 work inside the worker so
   the offscreen thread stays responsive. The generic `isolation` code is replaced by
@@ -143,7 +143,7 @@ PARTIAL, UNVERIFIED, BLOCKED, NOT_APPLICABLE.
   spent; Send stays blocked until the user re-attaches through the check (`src/protection.ts`).
 - **Test.** `tests/e2e/identity.spec.ts` “a same-named unchecked attachment arriving with the
   delivered one is never approved”.
-- **Remaining risk.** If the same-named twin lands in an *earlier* DOM update than the real chip,
+- **Remaining risk.** If the same-named twin lands in an _earlier_ DOM update than the real chip,
   it can still take the slot; identity is name-based because provider chips expose only names.
 
 ## UI and versioning

@@ -1,4 +1,4 @@
-# Boundry v0.5.0 — local checks before prompts and files reach AI chat sites
+# Boundry v0.5.1 — local checks before prompts and files reach AI chat sites
 
 Boundry is an Edge/Chrome (Manifest V3) extension. It checks what you are about to send to **ChatGPT, Claude, Gemini, Copilot or Microsoft 365 Copilot** on your own device, before it leaves the browser. No server, API key or account is involved.
 
@@ -11,7 +11,7 @@ Boundry is an Edge/Chrome (Manifest V3) extension. It checks what you are about 
 
 - **Messages**: Enter, the Send button and form submits are checked before the site's own code runs. Redaction replaces values in the draft and never sends by itself.
 - **Files** ([`docs/FILE-PROTECTION.md`](docs/FILE-PROTECTION.md)): every file chosen, dropped or pasted is held back before the site's code sees it and inspected locally. This covers PDF, Word, Excel, PowerPoint and text formats, including the file name. Images, scans, archives, encrypted, legacy-Office and unknown files are rejected as uninspectable, never treated as safe.
-- **Sanitized copies**: instead of a blocked original you can attach a new file built from the inspected text with sensitive values replaced (a text or Markdown rendition, not the original layout), or the same file under a safe name when only its name was sensitive. Copies are re-scanned before delivery.
+- **Sanitized copies**: instead of a blocked original you can attach a new file of the same format (Word, Excel, PowerPoint, a PDF subset, CSV, JSON, text) with sensitive values replaced and pictures that cannot be inspected removed, or the same file under a safe name when only its name was sensitive. Each copy is verified independently and re-inspected before delivery, and the review lists what changed. When no same-format copy is possible, a text-only copy is a separate, labelled choice that loses layout, formatting, pictures and charts.
 - **Company terms** (Settings): whole-term, case-insensitive matching, including accented text.
 - **Activity summary** (popup): 7-day counts with Export and Clear. Counts and category names only.
 - **English/Spanish** interface.
@@ -25,7 +25,7 @@ Boundry is a browser-side guardrail, **not network DLP and not a guarantee again
 - An unknown page layout shows **Boundry unavailable**. Enter in a recognized message box is still checked, but a Send control Boundry cannot identify is not. Do not rely on a page without the **Boundry active** badge.
 - Users can disable or remove the extension.
 
-**Verification status.** Automated browser tests run the real built extension against _modeled_ provider pages, not the providers. Recorded live checks cover messages on ChatGPT, Claude, Gemini and Microsoft 365 Copilot (see `docs/results/`). File handling has no recorded live evidence on any provider, and consumer Copilot is unverified.
+**Verification status.** Automated browser tests run the real built extension against _modeled_ provider pages, not the providers. Recorded live checks cover messages on ChatGPT, Claude, Gemini and Microsoft 365 Copilot (see `docs/results/`). For 0.5.0 the November 2026 evaluation recorded visible attachment handling in ChatGPT/Claude/Gemini in Edge, including the intermittent "isolated sanitizer unavailable" failure addressed in 0.5.1; no provider-side receipt or delivered bytes were captured, and 0.5.1 has not yet been run against live providers. Consumer Copilot is out of scope. Remediation details and results: `docs/remediation/`.
 
 ## Build and load in Edge
 
@@ -50,5 +50,5 @@ Stored locally: on/off, company terms, language and dated activity counts. Never
 
 ## Documents
 
-Current: `docs/ARCHITECTURE.md`, `docs/FILE-PROTECTION.md`, `docs/TESTING.md`, `docs/TEST-GUIDE.md`, `docs/DEMO.md`, `docs/ROADMAP.md`.
+Current: `docs/remediation/` (0.5.1 remediation plan, changelog, results, security verification, TA update), `docs/ARCHITECTURE.md`, `docs/FILE-PROTECTION.md`, `docs/TESTING.md`, `docs/TEST-GUIDE.md`, `docs/DEMO.md`, `docs/ROADMAP.md`.
 Historical (kept as written, not current behaviour): `docs/TECHNICAL-REPORT.md` (0.3.3), `docs/LIVE-DEMO-RESULTS.md` and `docs/COBERTURA-DEMO.md` (0.2.x), and dated files in `docs/results/`.
