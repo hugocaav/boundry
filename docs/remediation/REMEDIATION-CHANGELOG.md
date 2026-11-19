@@ -116,6 +116,10 @@ PARTIAL, UNVERIFIED, BLOCKED, NOT_APPLICABLE.
   jobs, 21 sequential, concurrency, cancellation, create race, forced failure, missing sanitizer,
   dead document after rewrite, extension reload under an open tab, timings). Against 0.5.0 the
   same spec fails 8 of 13.
+- **Live check (19 Nov 2026).** Reloaded 0.5.1 in the user's Edge: DOCX, 20-page PDF and
+  2,000-row XLSX produced native copies on ChatGPT, Claude and Gemini; 0 of 21 attachments showed
+  a sanitizer failure (`BEFORE-AFTER-RESULTS.md` §8). One session, so PASS for the session, not a
+  proof the failure cannot recur.
 - **Remaining risk.** Edge not reproduced. A build-skew state (folder rewritten with a different
   build, no reload) fails closed as “could not start” without a dedicated reload message. One
   unexplained e2e timeout was seen once during development and not reproduced in later runs.
@@ -134,7 +138,7 @@ PARTIAL, UNVERIFIED, BLOCKED, NOT_APPLICABLE.
 - **Remaining risk.** Worst case per file ≈ 2 × (10 s ready + 35 s job) for inspection plus copy;
   bounds are per file, not per attempt. The in-page fallback has only soft bounds.
 
-## G. Attachment identity — PASS (controlled); live providers see BEFORE-AFTER-RESULTS.md
+## G. Attachment identity — PASS (controlled); live same-name case UNVERIFIED
 
 - **Finding.** A same-named file arriving through an unchecked path in the same DOM update as a
   delivered file could take the delivered file's slot; removing the real chip then left the
@@ -143,6 +147,8 @@ PARTIAL, UNVERIFIED, BLOCKED, NOT_APPLICABLE.
   spent; Send stays blocked until the user re-attaches through the check (`src/protection.ts`).
 - **Test.** `tests/e2e/identity.spec.ts` “a same-named unchecked attachment arriving with the
   delivered one is never approved”.
+- **Live.** Ordinary attach/cancel/remove and a sanitized-copy attachment behaved correctly on all
+  three providers; the same-name race was not attempted live (UNVERIFIED).
 - **Remaining risk.** If the same-named twin lands in an _earlier_ DOM update than the real chip,
   it can still take the slot; identity is name-based because provider chips expose only names.
 

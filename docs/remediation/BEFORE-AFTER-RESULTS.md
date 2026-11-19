@@ -81,9 +81,33 @@ attempts deliver nothing. Runtime spec on the 0.5.0 build: 5/13 pass; on 0.5.1: 
 
 Before (0.5.0, evaluation addendum): visible interception PASS on all three providers; 5 file
 cases PARTIAL (“isolated sanitizer unavailable”); 1 native DOCX copy PASS after reload; network
-receipt UNVERIFIED. After (0.5.1): **BLOCKED**, not run: the installed Edge build could not be
-confirmed as 0.5.1 and the browser connector was not connected. See
-[SECURITY-VERIFICATION.md](SECURITY-VERIFICATION.md) §2.
+receipt UNVERIFIED.
+
+After (0.5.1, 19 Nov 2026): the user's Edge, reloaded unpacked build, driven through the Claude in
+Chrome connector. Each file was set on the provider's own "attach files" input (the same `change`
+path as a picker selection; drag-and-drop and paste were not exercised). Every dialog was cancelled
+or the attachment removed; no message was sent. Synthetic files from the evaluation folder.
+
+| File                               | Expected                                       | ChatGPT | Claude | Gemini |
+| ---------------------------------- | ---------------------------------------------- | ------- | ------ | ------ |
+| `case-07.txt` (clean)              | attaches                                       | PASS¹   | PASS   | PASS   |
+| `case-02.docx` (phone, email)      | blocked; native `.docx` copy offered           | PASS²   | PASS   | PASS   |
+| `docx-compact_phone.docx`          | phone found (missed in 0.5.0); native copy     | PASS    | PASS   | PASS   |
+| `pdf-ssn.pdf` (20 pages)           | SSN; native PDF copy (sanitizer failed before) | PASS    | PASS   | PASS   |
+| `xlsx-mixed.xlsx` (2,000 rows)     | SSN + email; native `.xlsx` copy (same)        | PASS    | PASS   | PASS   |
+| `case-11.docx` (email, picture)    | native copy, pictures removed (was Markdown)   | PASS    | PASS   | PASS   |
+| `case-07.docx` (clean + thumbnail) | "could not be fully inspected", reason preview | PASS    | PASS   | PASS   |
+
+¹ "File scanned. No sensitive information detected." shown; on Claude and Gemini the chip appeared
+and the transient notice had gone by the screenshot. ² **Attach sanitized copy** put
+`case-02.boundry-redacted.docx` in the composer (ChatGPT displayed it as `…(1).docx`, its own
+duplicate-name suffix); it was then removed unsent.
+
+"Isolated sanitizer unavailable" appeared **0 times in 21 attempts** (0.5.0: 5 PARTIAL). The
+installed version was not read from the extensions page; the build is identified by behaviour that
+only 0.5.1 has (compact-phone detection, `preview` reason, native DOCX copy with pictures removed).
+Not covered live: same-name attachment identity, cancellation mid-job, drag-and-drop/paste, and
+what the provider received (UNVERIFIED). See [SECURITY-VERIFICATION.md](SECURITY-VERIFICATION.md) §2.
 
 ## 9. False-positive / false-negative and fidelity changes
 

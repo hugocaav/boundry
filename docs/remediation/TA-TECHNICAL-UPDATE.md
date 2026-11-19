@@ -57,8 +57,10 @@ still relies on file names shown by the provider.
 ## Real AI platforms
 
 The 0.5.0 evaluation observed visible interception and dialogs in ChatGPT, Claude and Gemini in
-Edge, plus the sanitizer failure. **0.5.1 has not yet been run on the live providers**: the
-installed Edge build could not be confirmed during this pass. No claim is made about
+Edge, plus the sanitizer failure. On 19 Nov 2026, 0.5.1 was run in Edge on all three with seven
+synthetic files each: every visible outcome matched the controlled tests, native copies were
+offered for DOCX, PDF and XLSX, and the sanitizer failure did not occur in 21 attachments (one
+session). No message was sent. No claim is made about
 provider-side receipt, autosave or telemetry; a visible dialog does not prove that nothing was
 transmitted.
 
