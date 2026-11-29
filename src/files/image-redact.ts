@@ -184,6 +184,7 @@ export async function ocrImage(
   const blob = new Blob([bytes as Uint8Array<ArrayBuffer>], { type: mime || 'image/png' });
   let width: number;
   let height: number;
+  let scale = 1;
   let canvasBlob: Blob;
   try {
     const bmp = await createImageBitmap(blob);
@@ -193,11 +194,38 @@ export async function ocrImage(
       if (width < MIN_OCR_DIM || height < MIN_OCR_DIM || width * height > MAX_OCR_PIXELS) {
         return null;
       }
-      // Re-render onto a clean OffscreenCanvas PNG so Tesseract always gets a crisp RGBA image.
-      const canvas = new OffscreenCanvas(width, height);
+      // Upscale small screenshots (e.g. 12–16px terminal/UI crops) so Tesseract reads '@' and digits cleanly.
+      if (width < 1200 && height < 1200) {
+        scale = Math.min(3, Math.max(2, Math.floor(1200 / Math.max(width, height))));
+      }
+      const sw = Math.round(width * scale);
+      const sh = Math.round(height * scale);
+      const canvas = new OffscreenCanvas(sw, sh);
       const ctx = canvas.getContext('2d');
       if (!ctx) return null;
-      ctx.drawImage(bmp, 0, 0);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(bmp, 0, 0, sw, sh);
+
+      // Detect dark-mode screenshots (average luminance < 128) and invert to black-on-white for OCR.
+      const imgData = ctx.getImageData(0, 0, sw, sh);
+      const d = imgData.data;
+      let lumSum = 0;
+      const step = Math.max(4, Math.floor(d.length / 40_000) * 4);
+      let samples = 0;
+      for (let i = 0; i < d.length; i += step) {
+        lumSum += 0.299 * d[i]! + 0.587 * d[i + 1]! + 0.114 * d[i + 2]!;
+        samples++;
+      }
+      const isDark = samples > 0 && lumSum / samples < 128;
+      if (isDark) {
+        for (let i = 0; i < d.length; i += 4) {
+          d[i] = 255 - d[i]!;
+          d[i + 1] = 255 - d[i + 1]!;
+          d[i + 2] = 255 - d[i + 2]!;
+        }
+        ctx.putImageData(imgData, 0, 0);
+      }
       canvasBlob = await canvas.convertToBlob({ type: 'image/png' });
     } finally {
       bmp.close();
@@ -223,7 +251,17 @@ export async function ocrImage(
             const start = text.length;
             text += clean;
             const end = text.length;
-            words.push({ text: clean, start, end, bbox: w.bbox });
+            words.push({
+              text: clean,
+              start,
+              end,
+              bbox: {
+                x0: w.bbox.x0 / scale,
+                y0: w.bbox.y0 / scale,
+                x1: w.bbox.x1 / scale,
+                y1: w.bbox.y1 / scale,
+              },
+            });
           }
           if (text && !text.endsWith('\n')) text += '\n';
         }
@@ -242,7 +280,8 @@ export async function ocrImage(
 export async function burnImageRegions(
   file: Blob,
   boxes: readonly RedactBox[],
-  padding = 6,
+  padX = 6,
+  padY = 3,
 ): Promise<Uint8Array> {
   if (typeof createImageBitmap !== 'function' || typeof OffscreenCanvas !== 'function') {
     throw new Error('OffscreenCanvas image redaction requires a browser/worker runtime.');
@@ -255,10 +294,10 @@ export async function burnImageRegions(
     ctx.drawImage(bitmap, 0, 0);
     ctx.fillStyle = '#000000';
     for (const box of boxes) {
-      const x = Math.max(0, Math.floor(box.x - padding));
-      const y = Math.max(0, Math.floor(box.y - padding));
-      const w = Math.min(bitmap.width - x, Math.ceil(box.width + padding * 2));
-      const h = Math.min(bitmap.height - y, Math.ceil(box.height + padding * 2));
+      const x = Math.max(0, Math.floor(box.x - padX));
+      const y = Math.max(0, Math.floor(box.y - padY));
+      const w = Math.min(bitmap.width - x, Math.ceil(box.width + padX * 2));
+      const h = Math.min(bitmap.height - y, Math.ceil(box.height + padY * 2));
       if (w > 0 && h > 0) ctx.fillRect(x, y, w, h);
     }
     const cleanBlob = await canvas.convertToBlob({ type: 'image/png' });

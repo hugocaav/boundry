@@ -511,6 +511,39 @@ test('Offline Image OCR & Pixel Redaction: screenshot secrets are blacked out lo
   expect(uploads[0]!.body.subarray(0, 4).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47]))).toBe(true);
   expect(externalRequests).toEqual([]);
   writeFileSync('docs/results/screenshot-secrets-redacted.png', uploads[0]!.body);
+
+  // Also test dark-mode small-font terminal screenshot (white text on #1f1f1f background).
+  uploads.length = 0;
+  await clearInput(page);
+  const darkBase64 = await page.evaluate(() => {
+    const c = document.createElement('canvas');
+    c.width = 420;
+    c.height = 110;
+    const ctx = c.getContext('2d')!;
+    ctx.fillStyle = '#1f1f1f';
+    ctx.fillRect(0, 0, c.width, c.height);
+    ctx.fillStyle = '#e5e5e5';
+    ctx.font = '16px Consolas, monospace';
+    ctx.fillText('email: alice@example.org', 20, 32);
+    ctx.fillText('SSN: 123456789', 20, 62);
+    ctx.fillText('card: 4111 1111 1111 1111', 20, 92);
+    return c.toDataURL('image/png').replace(/^data:image\/png;base64,/, '');
+  });
+  await page.locator('#file').setInputFiles({
+    name: 'dark-terminal.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(darkBase64, 'base64'),
+  });
+  await expect(dialog).toBeVisible({ timeout: 30_000 });
+  await expect(dialog).toContainText('Social Security number');
+  await expect(dialog).toContainText('Email addresses');
+  await expect(dialog).toContainText('Payment cards');
+  await expect(dialog).toContainText('dark-terminal.boundry-redacted.png');
+  await page.getByRole('button', { name: 'Attach sanitized copy' }).click();
+  await expect.poll(() => uploads.length, { timeout: 15_000 }).toBe(1);
+  expect(uploads[0]!.name).toBe('dark-terminal.boundry-redacted.png');
+  expect(externalRequests).toEqual([]);
+  writeFileSync('docs/results/dark-terminal-redacted.png', uploads[0]!.body);
 });
 
 test('Cancelling a dropped file dismisses host drag overlay via dragleave/dragend', async ({
