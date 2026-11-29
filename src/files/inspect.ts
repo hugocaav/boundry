@@ -4,7 +4,7 @@ import type { SensitiveFinding } from '../core/types';
 import { decodeText, identify } from './identify';
 import { detectCsv, isJson, isJsonl } from './structured';
 import { LIMITS, newBudget, type Budget } from './limits';
-import { extractImageMetadata } from './image-redact';
+import { extractImageMetadata, ocrImage } from './image-redact';
 import { extractOoxml } from './ooxml';
 import { extractPdf } from './pdf';
 import type { Extraction, FileFinding, FileInspection } from './types';
@@ -40,6 +40,15 @@ async function extract(bytes: Uint8Array, budget: Budget): Promise<Extraction> {
       };
     case 'image': {
       const meta = extractImageMetadata(bytes);
+      const ocr = await ocrImage(bytes, 'image/png', budget);
+      if (ocr) {
+        return {
+          format: 'image',
+          text: ocr.text,
+          ...(meta ? { extra: meta } : {}),
+          complete: true,
+        };
+      }
       return { format: 'image', reason: 'image', ...(meta ? { extra: meta } : {}) };
     }
     case 'rtf':

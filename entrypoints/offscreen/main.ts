@@ -1,8 +1,11 @@
 import { browser } from 'wxt/browser';
+import { identify } from '../../src/files/identify';
 import {
   COPY_TIMEOUT_MS,
+  fromBase64,
   INSPECT_TIMEOUT_MS,
   PROTOCOL,
+  toBase64,
   type CopyRequest,
   type CopyResponse,
 } from '../../src/files/protocol';
@@ -10,32 +13,89 @@ import {
 // Hosts one dedicated Worker per job, at most MAX_RUNNING at a time (others wait in order). A job
 // that runs past its budget (counted from receipt, so waiting counts too), or is cancelled because
 // its attempt was abandoned, is terminated: the worker's thread stops wherever it is.
+// Images run offline Tesseract WASM OCR via its own dedicated /ocr/worker.min.js worker hosted here.
 const MAX_RUNNING = 2;
 type Job = {
   request: CopyRequest;
   done: (r: CopyResponse) => void;
   timer: ReturnType<typeof setTimeout>;
   worker?: Worker;
+  isImage?: boolean;
+  active?: boolean;
 };
 const jobs = new Map<string, Job>();
-const running = () => [...jobs.values()].filter((j) => j.worker).length;
+const running = () => [...jobs.values()].filter((j) => j.active).length;
 const finish = (id: string, r: CopyResponse) => {
   const job = jobs.get(id);
   if (!job) return;
   jobs.delete(id);
   clearTimeout(job.timer);
   job.worker?.terminate();
+  if (job.isImage && !r.ok && (r.limit === 'timeout' || r.limit === 'cancelled')) {
+    void import('../../src/files/image-redact').then((m) => m.terminateOcrWorker());
+  }
   job.done(r);
   pump();
 };
 function pump() {
   for (const [id, job] of jobs) {
     if (running() >= MAX_RUNNING) return;
-    if (!job.worker) start(id, job);
+    if (!job.active) start(id, job);
   }
 }
+
+async function runImageJob(id: string, request: CopyRequest) {
+  let bytes: Uint8Array<ArrayBuffer>;
+  try {
+    bytes = fromBase64(request.data);
+  } catch {
+    return finish(id, { ok: false, limit: 'messaging' });
+  }
+  try {
+    const { inspectFile, nativeCopy } = await import('../../src/files/inspect');
+    const file = new File([bytes], request.name, { type: request.mime || 'image/png' });
+    const item = await inspectFile(file, request.terms);
+    if (!jobs.has(id)) return;
+    if (request.type === 'boundry-inspect') {
+      const { file: _omit, ...inspection } = item;
+      void _omit;
+      return finish(id, { ok: true, inspection });
+    }
+    const r = await nativeCopy(item, request.terms);
+    if (!jobs.has(id)) return;
+    if ('limit' in r) return finish(id, { ok: false, limit: r.limit });
+    finish(id, {
+      ok: true,
+      data: toBase64(new Uint8Array(await r.copy.file.arrayBuffer())),
+      name: r.copy.file.name,
+      mime: r.copy.file.type,
+      format: r.copy.format,
+      fidelity: r.copy.fidelity,
+      changes: r.copy.changes,
+    });
+  } catch {
+    finish(id, { ok: false, limit: 'processing' });
+  }
+}
+
+function isImageRequest(request: CopyRequest): boolean {
+  try {
+    // Only decode the first 32 base64 chars (~24 bytes) to identify image magic headers cheaply.
+    const head = fromBase64(request.data.slice(0, 32));
+    return identify(head) === 'image';
+  } catch {
+    return false;
+  }
+}
+
 function start(id: string, job: Job) {
   const { request } = job;
+  job.active = true;
+  if (isImageRequest(request)) {
+    job.isImage = true;
+    void runImageJob(id, request);
+    return;
+  }
   const worker = new Worker(browser.runtime.getURL('/sanitizer.js'));
   job.worker = worker;
   worker.onmessage = ({ data }) => {

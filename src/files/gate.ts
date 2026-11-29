@@ -72,6 +72,40 @@ export function createAttachmentGate(deps: GateDeps) {
     replayed.add(event);
     target.dispatchEvent(event);
   };
+  /** Tell host apps (ChatGPT/Claude/Gemini) that the drag ended so fullscreen drop overlays close. */
+  const dismissDragOverlay = (target: EventTarget | null) => {
+    const host =
+      target instanceof Node && target.isConnected
+        ? target
+        : typeof document !== 'undefined'
+          ? (document.body ?? document.documentElement)
+          : null;
+    if (!host) return;
+    const emit = (type: string, withEmptyTransfer = false) => {
+      try {
+        const ev = withEmptyTransfer
+          ? new DragEvent(type, {
+              bubbles: true,
+              cancelable: true,
+              composed: true,
+              dataTransfer: new DataTransfer(),
+            })
+          : new DragEvent(type, { bubbles: true, cancelable: true, composed: true });
+        replay(host, ev);
+      } catch {
+        try {
+          replay(host, new Event(type, { bubbles: true, cancelable: true, composed: true }));
+        } catch {
+          /* ignore restricted environments */
+        }
+      }
+    };
+    // Empty drop resets react-dropzone / ChatGPT's "Add anything" overlay without attaching files;
+    // dragleave + dragend reset standard drag-counter overlays on Claude & Gemini.
+    emit('drop', true);
+    emit('dragleave');
+    emit('dragend');
+  };
 
   function start(list: File[], target: EventTarget | null, deliver: (files: File[]) => void) {
     if (busy) {
@@ -187,7 +221,15 @@ export function createAttachmentGate(deps: GateDeps) {
             settle(items.map((i) => i.file));
           }
         : undefined;
-      deps.review(items, { cancel: () => settle(), sanitize, textOnly, attachAnyway });
+      deps.review(items, {
+        cancel: () => {
+          dismissDragOverlay(target);
+          settle();
+        },
+        sanitize,
+        textOnly,
+        attachAnyway,
+      });
     })().catch(() => settle());
   }
 
@@ -223,6 +265,7 @@ export function createAttachmentGate(deps: GateDeps) {
         const list = [...(event.dataTransfer?.files ?? [])];
         if (!list.length || !deps.active()) return false;
         stop(event);
+        dismissDragOverlay(target);
         const text = strings(event.dataTransfer);
         const { clientX, clientY, screenX, screenY } = event;
         start(list, target, (files) =>

@@ -1,6 +1,11 @@
-// Local, zero-dependency image metadata extractor (PNG tEXt/iTXt/zTXt & JPEG EXIF/XMP/COM)
-// and opaque Canvas pixel-burning helper for metadata-free sanitized PNG output.
+// Local, 100% offline image metadata extractor (PNG tEXt/iTXt/zTXt & JPEG EXIF/XMP/COM),
+// offline Tesseract WASM OCR (strictly served from chrome-extension://<id>/ocr/, zero network),
+// and opaque OffscreenCanvas pixel-burning redactor.
 import { inflateSync, strFromU8 } from 'fflate';
+import { createWorker, OEM, type Worker as OcrWorker } from 'tesseract.js';
+import { assessFile } from '../profile';
+import { needles, refuse, type Built, type CopyChange } from './copy';
+import { expired, type Budget } from './limits';
 
 export interface RedactBox {
   x: number;
@@ -9,6 +14,23 @@ export interface RedactBox {
   height: number;
 }
 
+export interface OcrWord {
+  text: string;
+  start: number;
+  end: number;
+  bbox: { x0: number; y0: number; x1: number; y1: number };
+}
+
+export interface OcrResult {
+  text: string;
+  words: OcrWord[];
+  width: number;
+  height: number;
+}
+
+const MIN_OCR_DIM = 20;
+const MAX_OCR_PIXELS = 16_000_000; // 16 MP hard cap to protect memory/CPU
+
 const u32be = (b: Uint8Array, o: number) =>
   ((b[o]! << 24) | (b[o + 1]! << 16) | (b[o + 2]! << 8) | b[o + 3]!) >>> 0;
 const u16be = (b: Uint8Array, o: number) => ((b[o]! << 8) | b[o + 1]!) >>> 0;
@@ -16,13 +38,18 @@ const ascii = (b: Uint8Array, start: number, len: number) =>
   String.fromCharCode(...b.subarray(start, start + len));
 
 const isPng = (b: Uint8Array) =>
-  b.length > 8 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47;
+  b.length > 24 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47;
 const isJpeg = (b: Uint8Array) => b.length > 4 && b[0] === 0xff && b[1] === 0xd8;
+
+/** Fast dimension check for PNG headers before invoking decode/OCR. */
+function pngDimensions(b: Uint8Array): { width: number; height: number } | null {
+  if (!isPng(b) || ascii(b, 12, 4) !== 'IHDR') return null;
+  return { width: u32be(b, 16), height: u32be(b, 20) };
+}
 
 /**
  * Extracts text stored inside PNG chunks (tEXt, iTXt, zTXt) and JPEG metadata segments
- * (COM, APP1/EXIF/XMP, APP13/IPTC). Pixels themselves are not read (no OCR); callers
- * must keep images fail-closed unless pixels are explicitly verified.
+ * (COM, APP1/EXIF/XMP, APP13/IPTC).
  */
 export function extractImageMetadata(bytes: Uint8Array): string {
   const parts: string[] = [];
@@ -38,7 +65,6 @@ export function extractImageMetadata(bytes: Uint8Array): string {
       if (type === 'tEXt') {
         parts.push(strFromU8(data, true).replace(/\0/g, ': '));
       } else if (type === 'iTXt') {
-        // keyword\0compressionFlag(1)\0compressionMethod(1)\0lang\0translated\0text
         const nul = data.indexOf(0);
         if (nul >= 0 && nul + 3 <= data.length) {
           const keyword = strFromU8(data.subarray(0, nul), true);
@@ -76,11 +102,10 @@ export function extractImageMetadata(bytes: Uint8Array): string {
     while (pos + 4 <= bytes.length) {
       if (bytes[pos] !== 0xff) break;
       const marker = bytes[pos + 1]!;
-      if (marker === 0xd9 || marker === 0xda) break; // EOI or SOS (image scan data)
+      if (marker === 0xd9 || marker === 0xda) break;
       const segLen = u16be(bytes, pos + 2);
       if (segLen < 2 || pos + 2 + segLen > bytes.length) break;
       const seg = bytes.subarray(pos + 4, pos + 2 + segLen);
-      // COM (0xFE), APP1 (0xE1: EXIF/XMP), APP13 (0xED: IPTC)
       if (marker === 0xfe || marker === 0xe1 || marker === 0xed) {
         const printable = strFromU8(seg, true)
           .replace(/[^\x20-\x7e\r\n\t]+/g, ' ')
@@ -94,15 +119,130 @@ export function extractImageMetadata(bytes: Uint8Array): string {
   return parts.join('\n').trim();
 }
 
+let cachedWorker: Promise<OcrWorker> | null = null;
+
+function isExtensionContext(): boolean {
+  try {
+    return (
+      typeof window !== 'undefined' &&
+      typeof window.location?.origin === 'string' &&
+      window.location.origin.startsWith('chrome-extension://') &&
+      typeof createImageBitmap === 'function' &&
+      typeof OffscreenCanvas === 'function'
+    );
+  } catch {
+    return false;
+  }
+}
+
+export async function terminateOcrWorker(): Promise<void> {
+  const pending = cachedWorker;
+  cachedWorker = null;
+  if (!pending) return;
+  try {
+    const w = await pending;
+    await w.terminate();
+  } catch {
+    /* worker already stopped */
+  }
+}
+
+async function getOfflineOcrWorker(): Promise<OcrWorker> {
+  if (!cachedWorker) {
+    const base = new URL('/ocr/', window.location.origin).href;
+    cachedWorker = createWorker('eng', OEM.LSTM_ONLY, {
+      workerBlobURL: false,
+      workerPath: `${base}worker.min.js`,
+      corePath: `${base}tesseract-core-lstm.wasm.js`,
+      langPath: base.replace(/\/$/, ''),
+      cacheMethod: 'none',
+      gzip: true,
+    }).catch((err) => {
+      cachedWorker = null;
+      throw err;
+    });
+  }
+  return cachedWorker;
+}
+
+/**
+ * Runs 100% offline Tesseract WASM OCR inside the extension worker.
+ * Returns null if the runtime is not an extension worker, if the image is too small (<20px,
+ * e.g. 1x1 blank fixtures) or exceeds pixel limits, or if OCR fails — keeping fail-closed safety.
+ */
+export async function ocrImage(
+  bytes: Uint8Array,
+  mime = 'image/png',
+  budget?: Budget,
+): Promise<OcrResult | null> {
+  if (!isExtensionContext()) return null;
+  if (budget && expired(budget)) return null;
+  const quick = pngDimensions(bytes);
+  if (quick && (quick.width < MIN_OCR_DIM || quick.height < MIN_OCR_DIM)) return null;
+  if (quick && quick.width * quick.height > MAX_OCR_PIXELS) return null;
+
+  const blob = new Blob([bytes as Uint8Array<ArrayBuffer>], { type: mime || 'image/png' });
+  let width: number;
+  let height: number;
+  let canvasBlob: Blob;
+  try {
+    const bmp = await createImageBitmap(blob);
+    try {
+      width = bmp.width;
+      height = bmp.height;
+      if (width < MIN_OCR_DIM || height < MIN_OCR_DIM || width * height > MAX_OCR_PIXELS) {
+        return null;
+      }
+      // Re-render onto a clean OffscreenCanvas PNG so Tesseract always gets a crisp RGBA image.
+      const canvas = new OffscreenCanvas(width, height);
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return null;
+      ctx.drawImage(bmp, 0, 0);
+      canvasBlob = await canvas.convertToBlob({ type: 'image/png' });
+    } finally {
+      bmp.close();
+    }
+  } catch {
+    return null;
+  }
+  if (budget && expired(budget)) return null;
+
+  try {
+    const worker = await getOfflineOcrWorker();
+    const res = await worker.recognize(canvasBlob, {}, { text: true, blocks: true });
+    if (budget && expired(budget)) return null;
+    const words: OcrWord[] = [];
+    let text = '';
+    for (const block of res.data.blocks ?? []) {
+      for (const para of block.paragraphs ?? []) {
+        for (const line of para.lines ?? []) {
+          for (const w of line.words ?? []) {
+            const clean = (w.text ?? '').trim();
+            if (!clean) continue;
+            if (text && !text.endsWith('\n')) text += ' ';
+            const start = text.length;
+            text += clean;
+            const end = text.length;
+            words.push({ text: clean, start, end, bbox: w.bbox });
+          }
+          if (text && !text.endsWith('\n')) text += '\n';
+        }
+      }
+    }
+    return { text: text.trimEnd(), words, width, height };
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Re-encodes an image onto a clean OffscreenCanvas, burning opaque black rectangles over every
  * specified bounding box and stripping all EXIF / PNG tEXt / XMP / GPS metadata.
- * Runs 100% locally in browser/worker contexts with zero external network calls.
  */
 export async function burnImageRegions(
   file: Blob,
   boxes: readonly RedactBox[],
-  padding = 4,
+  padding = 6,
 ): Promise<Uint8Array> {
   if (typeof createImageBitmap !== 'function' || typeof OffscreenCanvas !== 'function') {
     throw new Error('OffscreenCanvas image redaction requires a browser/worker runtime.');
@@ -126,4 +266,53 @@ export async function burnImageRegions(
   } finally {
     bitmap.close();
   }
+}
+
+/**
+ * Builds a verified pixel-redacted, metadata-free PNG copy of an image using offline OCR.
+ * Fails closed (refuse('images')) if OCR cannot map every detected sensitive value to pixels.
+ */
+export async function sanitizeImage(
+  bytes: Uint8Array,
+  mime: string,
+  terms: readonly string[],
+  known: string[],
+): Promise<Built> {
+  const ocr = await ocrImage(bytes, mime);
+  if (!ocr) return refuse('images');
+  const scan = assessFile(ocr.text, terms);
+  if (scan.reason) return refuse('unverified');
+
+  const boxes: RedactBox[] = [];
+  const replaced: string[] = [];
+  for (const f of scan.findings) {
+    const raw = ocr.text.slice(f.start, f.end);
+    replaced.push(raw);
+    const matchedWords = ocr.words.filter((w) => w.end > f.start && w.start < f.end);
+    if (!matchedWords.length) return refuse('images');
+    for (const w of matchedWords) {
+      boxes.push({
+        x: w.bbox.x0,
+        y: w.bbox.y0,
+        width: Math.max(1, w.bbox.x1 - w.bbox.x0),
+        height: Math.max(1, w.bbox.y1 - w.bbox.y0),
+      });
+    }
+  }
+
+  const blob = new Blob([bytes as Uint8Array<ArrayBuffer>], { type: mime || 'image/png' });
+  const outBytes = await burnImageRegions(blob, boxes, 6);
+
+  // Independent check: verify no replaced needle survives in OCR of the burned output PNG.
+  const checkNeedles = needles([...replaced, ...known]);
+  if (checkNeedles.length) {
+    const after = await ocrImage(outBytes, 'image/png');
+    if (!after) return refuse('unverified');
+    const compact = after.text.replace(/\s+/g, '').toLowerCase();
+    if (checkNeedles.some((n) => compact.includes(n))) return refuse('unverified');
+  }
+
+  const changes: CopyChange[] = ['metadata_removed'];
+  if (boxes.length) changes.unshift('pixels_blacked_out');
+  return { bytes: outBytes, changes, values: replaced };
 }

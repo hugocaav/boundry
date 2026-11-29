@@ -7,7 +7,8 @@
  */
 
 /** Formats with a native (same-format) copy. */
-export type CopyFormat = 'docx' | 'xlsx' | 'pptx' | 'pdf' | 'csv' | 'json' | 'jsonl' | 'text';
+export type CopyFormat =
+  'docx' | 'xlsx' | 'pptx' | 'pdf' | 'csv' | 'json' | 'jsonl' | 'text' | 'image';
 
 /** What the copy keeps: page layout, data structure, or only the text. */
 export type Fidelity = 'layout' | 'structure' | 'text';
@@ -28,7 +29,8 @@ export type CopyChange =
   | 'keys_renamed' // JSON keys made unique after redaction
   | 'text_may_reflow' // placeholders are longer than the values they replace
   | 'annotations_removed'
-  | 'values_blacked_out'; // PDF: glyphs removed and covered
+  | 'values_blacked_out' // PDF: glyphs removed and covered
+  | 'pixels_blacked_out'; // Image: sensitive regions burned into opaque black pixels + EXIF stripped
 
 /** Why no native copy is offered. The original stays quarantined either way. */
 export type CopyLimit =
@@ -85,6 +87,7 @@ export const FORMATS: Record<CopyFormat, FormatInfo> = {
   json: { mime: 'application/json', ext: '.json', fidelity: 'structure' },
   jsonl: { mime: 'application/jsonl', ext: '.jsonl', fidelity: 'structure' },
   text: { mime: 'text/plain', ext: '.txt', fidelity: 'structure' },
+  image: { mime: 'image/png', ext: '.png', fidelity: 'layout' },
 };
 
 /** Output of a transformer, before verification. */

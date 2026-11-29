@@ -10,6 +10,7 @@ import {
   type NativeCopy,
 } from './copy';
 import { inspectFile } from './inspect';
+import { sanitizeImage } from './image-redact';
 import { sanitizeOffice, type OfficeFormat } from './office';
 import { sanitizePdf } from './pdf-copy';
 import { sanitizeText, type TextFormat } from './structured';
@@ -18,7 +19,7 @@ import type { FileInspection, FileReason } from './types';
 const OFFICE = new Set(['docx', 'xlsx', 'pptx']);
 const TEXT = new Set(['csv', 'json', 'jsonl', 'text']);
 export const hasNativeCopy = (format: string): format is CopyFormat =>
-  OFFICE.has(format) || TEXT.has(format) || format === 'pdf';
+  OFFICE.has(format) || TEXT.has(format) || format === 'pdf' || format === 'image';
 
 /** A name with its findings replaced; the extension is kept unless a finding reaches into it. */
 export function safeName(
@@ -55,6 +56,7 @@ async function build(
   if (OFFICE.has(format)) return sanitizeOffice(bytes, format as OfficeFormat, terms, known);
   if (TEXT.has(format))
     return sanitizeText(bytes, format as TextFormat, item.name, item.file.type, terms, known);
+  if (format === 'image') return sanitizeImage(bytes, item.file.type || 'image/png', terms, known);
   return sanitizePdf(bytes, terms, known);
 }
 

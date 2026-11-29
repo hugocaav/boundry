@@ -12,6 +12,7 @@ export default tseslint.config(
       'playwright-report/**',
       'work/**',
       'docs/remediation/evidence/**',
+      'public/ocr/**',
     ],
   },
   js.configs.recommended,

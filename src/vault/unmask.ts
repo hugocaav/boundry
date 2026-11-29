@@ -59,7 +59,7 @@ export function createLiveUnmasker(
     }
   };
 
-  const processRoot = (root: Element) => {
+  const processNode = (root: Node) => {
     if (!vault.size()) return;
     ensureStyle();
     const tooltip = getTooltip();
@@ -69,7 +69,7 @@ export function createLiveUnmasker(
         if (!parent) return NodeFilter.FILTER_REJECT;
         if (
           parent.closest(
-            '[contenteditable="true"], textarea, input, boundry-warning, boundry-status, script, style, [data-boundry-unmasked]',
+            '[contenteditable="true"], [role="textbox"], textarea, input, boundry-warning, boundry-status, [data-boundry-notice], script, style, [data-boundry-unmasked]',
           )
         )
           return NodeFilter.FILTER_REJECT;
@@ -112,6 +112,16 @@ export function createLiveUnmasker(
         if (cursor < value.length) frag.append(document.createTextNode(value.slice(cursor)));
         node.replaceWith(frag);
       }
+    }
+  };
+
+  const processRoot = (root: Element) => {
+    processNode(root);
+    // Also traverse open Shadow DOM roots (e.g. Gemini Angular custom elements), skipping Boundry UI.
+    const elements = root.querySelectorAll('*');
+    for (const el of elements) {
+      if (el.tagName === 'BOUNDRY-WARNING' || el.tagName === 'BOUNDRY-STATUS') continue;
+      if (el.shadowRoot) processNode(el.shadowRoot);
     }
   };
 

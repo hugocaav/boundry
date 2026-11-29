@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-29T05:35:09.006Z",
+  "generatedAt": "2026-11-29T21:50:16.160Z",
   "engine": "Playwright Chromium + real unpacked Boundry 1.0 MV3 extension",
   "totalFilesUploaded": 90,
   "totalDelivered": 90,
@@ -12,63 +12,63 @@
       "files": 10,
       "delivered": 10,
       "leaks": 0,
-      "ms": 2878
+      "ms": 3448
     },
     {
       "format": "md",
       "files": 10,
       "delivered": 10,
       "leaks": 0,
-      "ms": 2856
+      "ms": 3430
     },
     {
       "format": "csv",
       "files": 10,
       "delivered": 10,
       "leaks": 0,
-      "ms": 2498
+      "ms": 3411
     },
     {
       "format": "json",
       "files": 10,
       "delivered": 10,
       "leaks": 0,
-      "ms": 2845
+      "ms": 3411
     },
     {
       "format": "jsonl",
       "files": 10,
       "delivered": 10,
       "leaks": 0,
-      "ms": 2845
+      "ms": 3417
     },
     {
       "format": "docx",
       "files": 10,
       "delivered": 10,
       "leaks": 0,
-      "ms": 2864
+      "ms": 3437
     },
     {
       "format": "xlsx",
       "files": 10,
       "delivered": 10,
       "leaks": 0,
-      "ms": 2861
+      "ms": 3418
     },
     {
       "format": "pptx",
       "files": 10,
       "delivered": 10,
       "leaks": 0,
-      "ms": 2852
+      "ms": 3493
     },
     {
       "format": "pdf",
       "files": 10,
       "delivered": 10,
       "leaks": 0,
-      "ms": 2858
+      "ms": 3597
     }
   ]
 }

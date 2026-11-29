@@ -462,3 +462,81 @@ test('Real browser multi-upload credibility: 10 files per type across all 9 form
     ),
   );
 });
+
+test('Offline Image OCR & Pixel Redaction: screenshot secrets are blacked out locally with zero external requests', async ({
+  context,
+  page,
+}) => {
+  test.setTimeout(60_000);
+  const { uploads, externalRequests } = await mountGemini(context);
+  await page.goto('https://gemini.google.com/app');
+  await expect(page.locator('boundry-status')).toContainText('Boundry active');
+
+  // Render a crisp synthetic screenshot with readable sensitive text.
+  const pngBase64 = await page.evaluate(() => {
+    const c = document.createElement('canvas');
+    c.width = 720;
+    c.height = 240;
+    const ctx = c.getContext('2d')!;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, c.width, c.height);
+    ctx.fillStyle = '#111111';
+    ctx.font = 'bold 28px Arial, sans-serif';
+    ctx.fillText('Clinic Intake Screenshot', 36, 56);
+    ctx.font = '26px monospace';
+    ctx.fillText('SSN: 123-45-6789', 36, 124);
+    ctx.fillText('Email: alice@example.org', 36, 184);
+    return c.toDataURL('image/png').replace(/^data:image\/png;base64,/, '');
+  });
+  const screenshotBuf = Buffer.from(pngBase64, 'base64');
+  writeFileSync('docs/test-files/screenshot-secrets.png', screenshotBuf);
+
+  await page.locator('#file').setInputFiles({
+    name: 'screenshot-secrets.png',
+    mimeType: 'image/png',
+    buffer: screenshotBuf,
+  });
+
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible({ timeout: 30_000 });
+  await expect(dialog).toContainText('Social Security number');
+  await expect(dialog).toContainText('screenshot-secrets.boundry-redacted.png');
+  await expect(dialog).toContainText('opaque black boxes');
+  expect(uploads.length).toBe(0);
+
+  await page.getByRole('button', { name: 'Attach sanitized copy' }).click();
+  await expect.poll(() => uploads.length, { timeout: 15_000 }).toBe(1);
+  expect(uploads[0]!.name).toBe('screenshot-secrets.boundry-redacted.png');
+  // Valid PNG signature + zero external requests (100% offline WASM OCR).
+  expect(uploads[0]!.body.subarray(0, 4).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47]))).toBe(true);
+  expect(externalRequests).toEqual([]);
+  writeFileSync('docs/results/screenshot-secrets-redacted.png', uploads[0]!.body);
+});
+
+test('Cancelling a dropped file dismisses host drag overlay via dragleave/dragend', async ({
+  context,
+  page,
+}) => {
+  await mountGemini(context);
+  await page.goto('https://gemini.google.com/app');
+  await expect(page.locator('boundry-status')).toContainText('Boundry active');
+
+  await page.evaluate(() => {
+    const w = window as unknown as { dragDismissed: number };
+    w.dragDismissed = 0;
+    window.addEventListener('dragleave', () => w.dragDismissed++);
+    window.addEventListener('dragend', () => w.dragDismissed++);
+    const dt = new DataTransfer();
+    dt.items.add(new File(['SSN: 123-45-6789'], 'drop-secret.txt', { type: 'text/plain' }));
+    document.body.dispatchEvent(
+      new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }),
+    );
+  });
+
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  const dismissed = await page.evaluate(
+    () => (window as unknown as { dragDismissed: number }).dragDismissed,
+  );
+  expect(dismissed).toBeGreaterThanOrEqual(2);
+});

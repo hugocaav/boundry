@@ -80,13 +80,14 @@ const SITES: Site[] = [
       '#prompt-textarea, [data-composer-body] .ProseMirror[role="textbox"][contenteditable="true"]',
     scope: (c) => c.closest('[data-composer-body]') ?? c.closest('form'),
     attachmentRoot: (_c, scope) => scope?.parentElement,
-    send: 'button[data-testid="send-button"], button[type="submit"], button[aria-label="Send prompt"], button[aria-label="Send message"], button[aria-label="Send"]',
-    stop: 'button[data-testid="stop-button"], button[aria-label="Stop generating"], button[aria-label="Stop"]',
+    send: 'button[data-testid="send-button"], button[type="submit"], button[aria-label="Send prompt"], button[aria-label="Send message"], button[aria-label="Send"], button[aria-label="Enviar mensaje"], button[aria-label="Enviar prompt"], button[aria-label="Enviar"]',
+    stop: 'button[data-testid="stop-button"], button[aria-label="Stop generating"], button[aria-label="Stop"], button[aria-label="Detener generación"], button[aria-label="Detener"]',
     attachments:
       '[data-testid*="attachment"], [data-testid*="file-upload"], [data-composer-file], [data-boundry-attachment], button[aria-label^="Remove file"], button[aria-label^="Remove attachment"]',
     unsupported:
       '[data-message-author-role="user"] [contenteditable="true"], [data-testid="voice-mode-dialog"]',
-    responses: '[data-message-author-role="assistant"]',
+    responses:
+      '[data-message-author-role="assistant"], article[data-testid^="conversation-turn-"], main, body',
     guard: {
       send: '[data-composer-body] button[type="submit"], [data-composer-body] button[data-testid="send-button"]',
       editor: '[data-composer-body] [role="textbox"]',
@@ -95,32 +96,35 @@ const SITES: Site[] = [
   {
     name: 'Claude',
     hosts: ['claude.ai'],
-    composer: '.ProseMirror[contenteditable="true"]',
+    composer:
+      '.ProseMirror[contenteditable="true"], [data-testid="chat-input"][contenteditable="true"]',
     scope: around,
     attachmentRoot: enclosing,
-    send: 'button[aria-label="Send message"], button[aria-label="Send Message"]',
-    stop: 'button[aria-label="Stop response"], button[aria-label="Stop Response"]',
+    send: 'button[aria-label="Send message"], button[aria-label="Send Message"], button[aria-label="Enviar mensaje"], button[aria-label="Enviar"]',
+    stop: 'button[aria-label="Stop response"], button[aria-label="Stop Response"], button[aria-label="Detener respuesta"]',
     attachments:
       '[data-testid="file-thumbnail"], [data-boundry-attachment], button[aria-label^="Remove file"], button[aria-label^="Remove attachment"]',
-    responses: '[data-testid="assistant-message"], .font-claude-message, [data-is-streaming]',
+    responses:
+      '[data-testid="assistant-message"], .font-claude-message, .font-claude-response, [data-is-streaming], main, body',
     guard: {
-      send: 'fieldset button[aria-label="Send message"]',
+      send: 'fieldset button[aria-label="Send message"], fieldset button[aria-label="Enviar mensaje"]',
       editor: '.ProseMirror[contenteditable="true"]',
     },
   },
   {
     name: 'Gemini',
     hosts: ['gemini.google.com'],
-    composer: 'rich-textarea .ql-editor[role="textbox"][contenteditable="true"]',
+    composer:
+      'rich-textarea .ql-editor[role="textbox"][contenteditable="true"], .ql-editor[role="textbox"][contenteditable="true"]',
     scope: around,
     attachmentRoot: enclosing,
-    send: 'button[aria-label="Send message"]',
-    stop: 'button[aria-label="Stop response"]',
+    send: 'button[aria-label="Send message"], button[aria-label="Enviar mensaje"], button[aria-label="Enviar"], button.send-button',
+    stop: 'button[aria-label="Stop response"], button[aria-label="Detener respuesta"], button[aria-label="Detener"]',
     attachments:
       'uploader-file-preview, [data-test-id*="file-preview"], [data-boundry-attachment], button[aria-label^="Remove file"]',
-    responses: 'model-response, message-content, .model-response-text',
+    responses: 'model-response, message-content, .model-response-text, chat-window, main, body',
     guard: {
-      send: '.input-area button[aria-label="Send message"]',
+      send: '.input-area button[aria-label="Send message"], .input-area button[aria-label="Enviar mensaje"], .input-area button.send-button',
       editor: 'rich-textarea [role="textbox"]',
     },
   },
