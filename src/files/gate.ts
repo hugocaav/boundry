@@ -107,7 +107,25 @@ export function createAttachmentGate(deps: GateDeps) {
     emit('dragend');
   };
 
-  function start(list: File[], target: EventTarget | null, deliver: (files: File[]) => void) {
+  const liveFallbackTarget = (kind: 'input' | 'drop' | 'paste'): EventTarget | null => {
+    if (typeof document === 'undefined') return null;
+    if (kind === 'input') {
+      const existing = document.querySelector<HTMLInputElement>('input[type="file"]');
+      if (existing?.isConnected) return existing;
+    }
+    return (
+      document.querySelector(
+        'input-container, rich-textarea .ql-editor, rich-textarea, [data-composer-body], .input-area, .ProseMirror[contenteditable="true"], #prompt-textarea, [contenteditable="true"], textarea, main',
+      ) ?? document.body
+    );
+  };
+
+  function start(
+    list: File[],
+    target: EventTarget | null,
+    deliver: (files: File[]) => void,
+    rebindable = false,
+  ) {
     if (busy) {
       deps.notify('busy');
       return;
@@ -118,8 +136,9 @@ export function createAttachmentGate(deps: GateDeps) {
     const signal = abort.signal;
     const route = location.href;
     let settled = false;
-    // Delivery is bound to this attempt: a newer attempt, navigation, removed target or switching
-    // protection off since inspection began means nothing is delivered.
+    // Delivery is bound to this attempt: a newer attempt, navigation, removed target (unless a
+    // transient drop overlay or dynamic file input can safely rebind on the same route) or
+    // switching protection off since inspection began means nothing is delivered.
     const settle = (files: File[] = []) => {
       if (settled) return;
       settled = true;
@@ -127,7 +146,7 @@ export function createAttachmentGate(deps: GateDeps) {
       const current =
         id === attempt &&
         location.href === route &&
-        !(target instanceof Node && !target.isConnected) &&
+        (rebindable || !(target instanceof Node && !target.isConnected)) &&
         deps.active();
       if (current && files.length) {
         deps.delivering(files);
@@ -254,11 +273,35 @@ export function createAttachmentGate(deps: GateDeps) {
         stop(event);
         if (event.type === 'input') held.add(target);
         target.value = ''; // the original must not stay readable in the input while it is inspected
-        start(list, target, (files) => {
-          target.files = transfer(files).files;
-          replay(target, new Event('input', { bubbles: true, composed: true }));
-          replay(target, new Event('change', { bubbles: true }));
-        });
+        start(
+          list,
+          target,
+          (files) => {
+            if (target.isConnected) {
+              target.files = transfer(files).files;
+              replay(target, new Event('input', { bubbles: true, composed: true }));
+              replay(target, new Event('change', { bubbles: true }));
+              return;
+            }
+            const fallback = liveFallbackTarget('input');
+            if (fallback instanceof HTMLInputElement && fallback.type === 'file') {
+              fallback.files = transfer(files).files;
+              replay(fallback, new Event('input', { bubbles: true, composed: true }));
+              replay(fallback, new Event('change', { bubbles: true }));
+            } else if (fallback) {
+              replay(
+                fallback,
+                new ClipboardEvent('paste', {
+                  bubbles: true,
+                  cancelable: true,
+                  composed: true,
+                  clipboardData: transfer(files),
+                }),
+              );
+            }
+          },
+          true,
+        );
         return true;
       }
       if (event instanceof DragEvent && event.type === 'drop') {
@@ -268,20 +311,28 @@ export function createAttachmentGate(deps: GateDeps) {
         dismissDragOverlay(target);
         const text = strings(event.dataTransfer);
         const { clientX, clientY, screenX, screenY } = event;
-        start(list, target, (files) =>
-          replay(
-            target!,
-            new DragEvent('drop', {
-              bubbles: true,
-              cancelable: true,
-              composed: true,
-              clientX,
-              clientY,
-              screenX,
-              screenY,
-              dataTransfer: transfer(files, text),
-            }),
-          ),
+        start(
+          list,
+          target,
+          (files) => {
+            const dest =
+              target instanceof Node && target.isConnected ? target : liveFallbackTarget('drop');
+            if (!dest) return;
+            replay(
+              dest,
+              new DragEvent('drop', {
+                bubbles: true,
+                cancelable: true,
+                composed: true,
+                clientX,
+                clientY,
+                screenX,
+                screenY,
+                dataTransfer: transfer(files, text),
+              }),
+            );
+          },
+          true,
         );
         return true;
       }
@@ -290,16 +341,24 @@ export function createAttachmentGate(deps: GateDeps) {
         if (!list.length || !deps.active()) return false;
         stop(event);
         const text = strings(event.clipboardData);
-        start(list, target, (files) =>
-          replay(
-            target!,
-            new ClipboardEvent('paste', {
-              bubbles: true,
-              cancelable: true,
-              composed: true,
-              clipboardData: transfer(files, text),
-            }),
-          ),
+        start(
+          list,
+          target,
+          (files) => {
+            const dest =
+              target instanceof Node && target.isConnected ? target : liveFallbackTarget('paste');
+            if (!dest) return;
+            replay(
+              dest,
+              new ClipboardEvent('paste', {
+                bubbles: true,
+                cancelable: true,
+                composed: true,
+                clipboardData: transfer(files, text),
+              }),
+            );
+          },
+          true,
         );
         return true;
       }
