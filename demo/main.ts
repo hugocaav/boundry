@@ -63,8 +63,14 @@ form.addEventListener('submit', (event) => {
     if (!result.ok) throw new Error();
     composer().setAttribute('data-boundry-submission-state', 'accepted');
     setTimeout(() => composer().removeAttribute('data-boundry-submission-state'), 300);
-    document.querySelector('#response')!.textContent =
-      'Submission received by the controlled endpoint. Simulated assistant: I can help with that request. No external AI service was contacted.';
+    const placeholders = [
+      ...new Set(
+        text.match(/\[(?:EMAIL|PHONE|SSN|TOKEN|TERM|CARD|PASSWORD|KEY|SENSITIVE)_\d+\]/g) ?? [],
+      ),
+    ];
+    document.querySelector('#response')!.textContent = placeholders.length
+      ? `Submission received by the controlled endpoint. Simulated assistant: I reviewed your request referencing ${placeholders.join(', ')}. No external AI service was contacted.`
+      : 'Submission received by the controlled endpoint. Simulated assistant: I can help with that request. No external AI service was contacted.';
     await refreshLog();
   })().catch(() => {
     document.querySelector('#response')!.textContent =

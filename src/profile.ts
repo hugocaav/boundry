@@ -1,5 +1,6 @@
 import { detect, MAX_PROMPT_LENGTH } from './core/detector';
 import type { Assessment, Decision, SensitiveFinding } from './core/types';
+import { scanCompliancePacks, type PackId } from './compliance/packs';
 // Fixed product policy. Company terms come from Settings and only warn.
 export const POLICY = {
   ssn: 'BLOCK',
@@ -13,7 +14,11 @@ export const POLICY = {
 } as const satisfies Record<string, Decision>;
 export const CATEGORIES = Object.keys(POLICY) as (keyof typeof POLICY)[];
 export type DemoCategory = (typeof CATEGORIES)[number];
-export function assessDemo(text: string, terms: readonly string[] = []): Assessment {
+export function assessDemo(
+  text: string,
+  terms: readonly string[] = [],
+  packs: readonly PackId[] = [],
+): Assessment {
   if (text.length > MAX_PROMPT_LENGTH)
     return { decision: 'BLOCK', findings: [], reason: 'too_long' };
   try {
@@ -95,10 +100,9 @@ export function assessDemo(text: string, terms: readonly string[] = []): Assessm
         /* A dotted identifier is not necessarily a JWT. */
       }
     }
-    const excluded = [...text.matchAll(/https?:\/\/[^\s<>"']+|\[REDACTED_[A-Z_]+\]/gi)].map((m) => [
-      m.index,
-      m.index + m[0].length,
-    ]);
+    const excluded = [
+      ...text.matchAll(/https?:\/\/[^\s<>"']+|\[(?:REDACTED_)?[A-Z_]+(?:_\d+)?\]/gi),
+    ].map((m) => [m.index, m.index + m[0].length]);
     // GUIDs are identifiers, not secrets, also when embedded in a longer name such as Office's
     // sensitivity-label properties "MSIP_Label_<GUID>_Enabled". They are masked (offsets kept), so
     // only what surrounds them is judged; a random secret next to a GUID is still found.
@@ -143,8 +147,20 @@ export function assessDemo(text: string, terms: readonly string[] = []): Assessm
       )
         findings.splice(i, 1);
     }
+    let forceBlock = false;
+    if (packs.length) {
+      for (const pm of scanCompliancePacks(text, packs)) {
+        const covered = findings.some(
+          (f) =>
+            f.start <= pm.finding.start && f.end >= pm.finding.end && f.type === pm.finding.type,
+        );
+        if (!covered) findings.push(pm.finding);
+        if (pm.decision === 'BLOCK') forceBlock = true;
+      }
+    }
     findings.sort((a, b) => a.start - b.start || b.end - a.end);
-    return { findings, decision: decide(findings) };
+    const decision = forceBlock ? 'BLOCK' : decide(findings);
+    return { findings, decision };
   } catch {
     return { decision: 'BLOCK', findings: [], reason: 'scan_error' };
   }
@@ -157,16 +173,22 @@ export const decide = (findings: SensitiveFinding[]): Decision =>
       : 'ALLOW';
 const OVERLAP = 1_000;
 /** Files can exceed the prompt cap: scan overlapping windows. Offsets are file-relative. */
-export function assessFile(text: string, terms: readonly string[] = []): Assessment {
+export function assessFile(
+  text: string,
+  terms: readonly string[] = [],
+  packs: readonly PackId[] = [],
+): Assessment {
   const findings: SensitiveFinding[] = [];
   const seen = new Set<string>(); // windows overlap: count a finding in the overlap once
+  let forceBlock = false;
   for (
     let offset = 0;
     offset === 0 || offset < text.length;
     offset += MAX_PROMPT_LENGTH - OVERLAP
   ) {
-    const result = assessDemo(text.slice(offset, offset + MAX_PROMPT_LENGTH), terms);
+    const result = assessDemo(text.slice(offset, offset + MAX_PROMPT_LENGTH), terms, packs);
     if (result.reason) return result;
+    if (result.decision === 'BLOCK') forceBlock = true;
     for (const f of result.findings) {
       const key = `${f.type}:${f.start + offset}:${f.end + offset}`;
       if (seen.has(key)) continue;
@@ -174,5 +196,5 @@ export function assessFile(text: string, terms: readonly string[] = []): Assessm
       findings.push({ ...f, start: f.start + offset, end: f.end + offset });
     }
   }
-  return { findings, decision: decide(findings) };
+  return { findings, decision: forceBlock ? 'BLOCK' : decide(findings) };
 }

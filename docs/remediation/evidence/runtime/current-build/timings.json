@@ -1,100 +1,100 @@
 {
-  "generated": "2026-11-18T23:47:00.271Z",
+  "generated": "2026-11-29T05:33:05.387Z",
   "runs": [
     {
       "input": "memo.docx",
       "bytes": 1223,
-      "msSelectionToDialog": 343,
+      "msSelectionToDialog": 840,
       "outcome": ": 2 sensitive findings: Social Security number (1), Email addresses (1) · attaches memo.boundry-redacted.docx (Word document, layout kept)"
     },
     {
       "input": "memo.docx",
       "bytes": 1223,
-      "msSelectionToDialog": 325,
+      "msSelectionToDialog": 807,
       "outcome": ": 2 sensitive findings: Social Security number (1), Email addresses (1) · attaches memo.boundry-redacted.docx (Word document, layout kept)"
     },
     {
       "input": "pdf-20-pages.pdf",
       "bytes": 6359,
-      "msSelectionToDialog": 828,
+      "msSelectionToDialog": 814,
       "outcome": ": 2 sensitive findings: Social Security number (1), Email addresses (1) · attaches pdf-20-pages.boundry-redacted.pdf (PDF, layout kept) · values removed from the page and covered with black boxes"
     },
     {
       "input": "pdf-20-pages.pdf",
       "bytes": 6359,
-      "msSelectionToDialog": 799,
+      "msSelectionToDialog": 804,
       "outcome": ": 2 sensitive findings: Social Security number (1), Email addresses (1) · attaches pdf-20-pages.boundry-redacted.pdf (PDF, layout kept) · values removed from the page and covered with black boxes"
     },
     {
       "input": "xlsx-2000-rows.xlsx",
       "bytes": 31303,
-      "msSelectionToDialog": 842,
+      "msSelectionToDialog": 809,
       "outcome": ": 1 sensitive finding: Social Security number (1) · attaches xlsx-2000-rows.boundry-redacted.xlsx (Excel workbook, structure kept) · author and company properties removed"
     },
     {
       "input": "xlsx-2000-rows.xlsx",
       "bytes": 31303,
-      "msSelectionToDialog": 830,
+      "msSelectionToDialog": 806,
       "outcome": ": 1 sensitive finding: Social Security number (1) · attaches xlsx-2000-rows.boundry-redacted.xlsx (Excel workbook, structure kept) · author and company properties removed"
     },
     {
       "input": "xlsx-20000-rows.xlsx",
       "bytes": 287375,
-      "msSelectionToDialog": 2374,
+      "msSelectionToDialog": 2346,
       "outcome": ": 1 sensitive finding: Social Security number (1) · attaches xlsx-20000-rows.boundry-redacted.xlsx (Excel workbook, structure kept) · author and company properties removed"
     },
     {
       "input": "xlsx-20000-rows.xlsx",
       "bytes": 287375,
-      "msSelectionToDialog": 2372,
+      "msSelectionToDialog": 2346,
       "outcome": ": 1 sensitive finding: Social Security number (1) · attaches xlsx-20000-rows.boundry-redacted.xlsx (Excel workbook, structure kept) · author and company properties removed"
     },
     {
       "input": "docx-2000-paragraphs.docx",
       "bytes": 20019,
-      "msSelectionToDialog": 205,
+      "msSelectionToDialog": 202,
       "outcome": ": could not be inspected · exceeds the inspection limits"
     },
     {
       "input": "docx-2000-paragraphs.docx",
       "bytes": 20019,
-      "msSelectionToDialog": 209,
+      "msSelectionToDialog": 194,
       "outcome": ": could not be inspected · exceeds the inspection limits"
     },
     {
       "input": "truncated.docx",
       "bytes": 611,
-      "msSelectionToDialog": 195,
+      "msSelectionToDialog": 197,
       "outcome": ": could not be inspected · damaged or invalid file"
     },
     {
       "input": "truncated.docx",
       "bytes": 611,
-      "msSelectionToDialog": 185,
+      "msSelectionToDialog": 190,
       "outcome": ": could not be inspected · damaged or invalid file"
     },
     {
       "input": "text-4m-chars.txt",
       "bytes": 4000000,
-      "msSelectionToDialog": 5773,
+      "msSelectionToDialog": 5691,
       "outcome": ": 3887 sensitive findings: Email addresses (3887) · attaches text-4m-chars.boundry-redacted.txt (text, structure kept)"
     },
     {
       "input": "text-4m-chars.txt",
       "bytes": 4000000,
-      "msSelectionToDialog": 5763,
+      "msSelectionToDialog": 5711,
       "outcome": ": 3887 sensitive findings: Email addresses (3887) · attaches text-4m-chars.boundry-redacted.txt (text, structure kept)"
     },
     {
       "input": "random-20mb.bin",
       "bytes": 20000000,
-      "msSelectionToDialog": 2937,
+      "msSelectionToDialog": 3137,
       "outcome": ": could not be inspected · exceeds the inspection limits"
     },
     {
       "input": "random-20mb.bin",
       "bytes": 20000000,
-      "msSelectionToDialog": 2994,
+      "msSelectionToDialog": 3008,
       "outcome": ": could not be inspected · exceeds the inspection limits"
     }
   ]

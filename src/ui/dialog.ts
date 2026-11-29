@@ -6,6 +6,8 @@ export interface WarningActions {
   close(): void;
   edit?(): void;
   redact?(): void;
+  /** Redact using reversible in-memory session placeholders ([EMAIL_1]) + live unmask. */
+  redactVault?(): void;
   proceed?(): void;
   proceedLabel?: 'proceed' | 'attachAnyway';
   /** Attach verified sanitized copies of reviewed files (file dialogs only). */
@@ -15,6 +17,8 @@ export interface WarningActions {
   textOnlyLabel?: 'attachTextCopy' | 'attachWithText';
   /** What the copies are: same-format copies, text-only renditions, or both. */
   sanitizeNotes?: ('fileCopyNote' | 'fileSanitizedNote')[];
+  /** Download a local zero-secret verification receipt (SHA-256 + counts). */
+  exportReceipt?(): void;
 }
 /** `lines` replaces the category list with one localized line per reviewed file. */
 export function showWarning(
@@ -134,9 +138,11 @@ export function showWarning(
   addButton('cancel', actions.close);
   if (actions.edit) addButton('edit', actions.edit);
   if (actions.redact) addButton('redact', actions.redact, true);
+  if (actions.redactVault) addButton('redactVault', actions.redactVault);
   if (actions.sanitize) addButton('attachSanitized', actions.sanitize, true);
   if (actions.textOnly)
     addButton(actions.textOnlyLabel ?? 'attachTextCopy', actions.textOnly, !actions.sanitize);
+  if (actions.exportReceipt) addButton('exportReceipt', actions.exportReceipt);
   if (actions.proceed) addButton(actions.proceedLabel ?? 'proceed', actions.proceed);
   dialog.append(buttons);
   const render = () => {

@@ -4,6 +4,7 @@ import type { SensitiveFinding } from '../core/types';
 import { decodeText, identify } from './identify';
 import { detectCsv, isJson, isJsonl } from './structured';
 import { LIMITS, newBudget, type Budget } from './limits';
+import { extractImageMetadata } from './image-redact';
 import { extractOoxml } from './ooxml';
 import { extractPdf } from './pdf';
 import type { Extraction, FileFinding, FileInspection } from './types';
@@ -37,8 +38,10 @@ async function extract(bytes: Uint8Array, budget: Budget): Promise<Extraction> {
         format: 'office',
         reason: contains(bytes, utf16('EncryptedPackage')) ? 'encrypted' : 'legacy_office',
       };
-    case 'image':
-      return { format: 'image', reason: 'image' };
+    case 'image': {
+      const meta = extractImageMetadata(bytes);
+      return { format: 'image', reason: 'image', ...(meta ? { extra: meta } : {}) };
+    }
     case 'rtf':
       return { format: 'rtf', reason: 'rtf' };
     default:
@@ -112,8 +115,24 @@ export async function inspectFile(
             ? 'json'
             : 'text'
       : (ex.format ?? base.format);
-  if (ex.text === undefined)
-    return { ...base, file, format, status: 'unscannable', reason: ex.reason ?? 'error' };
+  if (ex.text === undefined) {
+    // Even for fail-closed unscannable images, surface any sensitive metadata found in PNG/EXIF.
+    const metaFindings: FileFinding[] = [];
+    if (ex.extra) {
+      const scan = assessFile(ex.extra, terms);
+      if (!scan.reason) {
+        for (const f of scan.findings) metaFindings.push({ ...f, origin: 'hidden' });
+      }
+    }
+    return {
+      ...base,
+      file,
+      format,
+      status: 'unscannable',
+      reason: ex.reason ?? 'error',
+      findings: metaFindings,
+    };
+  }
   if (ex.text.length + (ex.extra?.length ?? 0) > LIMITS.maxExtractedChars)
     return { ...base, file, format, status: 'unscannable', reason: 'too_large' };
   // Every pass contributes: readable text, its line-rejoined variant, hidden content, and the

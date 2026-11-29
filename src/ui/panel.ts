@@ -1,5 +1,13 @@
 import { browser } from 'wxt/browser';
-import { loadSettings, parseTerms, saveSettings, watchSettings, type Settings } from '../settings';
+import {
+  loadSettings,
+  parseTerms,
+  saveSettings,
+  watchSettings,
+  type PackId,
+  type Settings,
+} from '../settings';
+import { PACK_IDS } from '../compliance/packs';
 import { connectLocale } from '../locale';
 import { createLanguageControl, getLanguage, onLanguageChange, t } from '../i18n';
 import { CATEGORIES, POLICY } from '../profile';
@@ -17,7 +25,7 @@ const STATS = [
 export function mountPanel(startInSettings = false) {
   document.body.innerHTML = `
     <main class="panel">
-      <header class="panel-header"><div id="language-slot"></div></header>
+      <header class="panel-header"><span class="zero-egress-pill" data-copy="zeroEgressBadge"></span><div id="language-slot"></div></header>
       <div class="views">
         <section id="overview" class="view" aria-labelledby="state">
           <h1 id="state" aria-live="polite"></h1><p id="site" class="description"></p>
@@ -37,9 +45,17 @@ export function mountPanel(startInSettings = false) {
           <button id="back" class="back-button"><span aria-hidden="true">←</span><span data-copy="back"></span></button>
           <h1 id="settings-title" data-copy="settings" tabindex="-1"></h1>
           <label class="toggle-row" for="enabled"><span><strong data-copy="enable"></strong><span class="toggle-hint" data-copy="enabledHint"></span></span><input id="enabled" type="checkbox" role="switch" disabled /><span class="switch-track" aria-hidden="true"></span></label>
+          <p id="managed-note" class="managed-note" data-copy="managedNotice" hidden></p>
           <p id="status" class="save-status" role="status"></p>
+          <details class="packs-drawer"${startInSettings ? ' open' : ''}>
+            <summary data-copy="packsTitle"></summary>
+            <div class="packs-body">
+              <div class="packs-grid">${PACK_IDS.map((id) => `<label class="pack-chip"><input type="checkbox" data-pack="${id}" disabled /><span data-copy="pack_${id}"></span></label>`).join('')}</div>
+              <label class="pack-chip vault-chip" for="vault-enabled"><input id="vault-enabled" type="checkbox" disabled /><span data-copy="vaultToggle"></span></label>
+            </div>
+          </details>
           <label class="terms-label" for="terms"><strong data-copy="terms"></strong><span class="toggle-hint" data-copy="termsHint"></span></label>
-          <textarea id="terms" rows="3" spellcheck="false" disabled></textarea>
+          <textarea id="terms" rows="2" spellcheck="false" disabled></textarea>
           <div class="terms-actions"><span id="terms-status" class="terms-status" role="status"></span><button id="save-terms" class="link-button" data-copy="saveTerms" disabled></button></div>
           <p class="scope-note" data-copy="scope"></p>
         </section>
@@ -49,6 +65,9 @@ export function mountPanel(startInSettings = false) {
   const overview = document.querySelector<HTMLElement>('#overview')!;
   const preferences = document.querySelector<HTMLElement>('#preferences')!;
   const enabled = document.querySelector<HTMLInputElement>('#enabled')!;
+  const vaultEnabled = document.querySelector<HTMLInputElement>('#vault-enabled')!;
+  const managedNote = document.querySelector<HTMLElement>('#managed-note')!;
+  const packInputs = [...document.querySelectorAll<HTMLInputElement>('input[data-pack]')];
   const terms = document.querySelector<HTMLTextAreaElement>('#terms')!;
   const saveTerms = document.querySelector<HTMLButtonElement>('#save-terms')!;
   const termsStatus = document.querySelector<HTMLElement>('#terms-status')!;
@@ -96,6 +115,14 @@ export function mountPanel(startInSettings = false) {
     document.querySelector('#site')!.textContent = t(`${key}Detail`);
     enabled.checked = settings?.enabled ?? true;
     enabled.disabled = !settings || saving;
+    vaultEnabled.checked = settings?.vaultEnabled ?? false;
+    vaultEnabled.disabled = !settings || saving;
+    managedNote.hidden = !settings?.managed;
+    const activePacks = new Set(settings?.packs ?? []);
+    for (const input of packInputs) {
+      input.checked = activePacks.has(input.dataset.pack as PackId);
+      input.disabled = !settings || saving;
+    }
     terms.disabled = !settings || saving;
     saveTerms.disabled = !settings || saving;
     if (settings && !termsDirty) terms.value = settings.terms.join('\n');
@@ -165,6 +192,32 @@ export function mountPanel(startInSettings = false) {
         void refresh();
       });
   });
+  vaultEnabled.addEventListener('change', () => {
+    const next = vaultEnabled.checked;
+    saveState = 'saving';
+    void save({ vaultEnabled: next })
+      .then(() => {
+        saveState = 'saved';
+      })
+      .catch(() => {
+        saveState = 'saveError';
+      })
+      .finally(render);
+  });
+  for (const input of packInputs) {
+    input.addEventListener('change', () => {
+      const next = packInputs.filter((i) => i.checked).map((i) => i.dataset.pack as PackId);
+      saveState = 'saving';
+      void save({ packs: next })
+        .then(() => {
+          saveState = 'saved';
+        })
+        .catch(() => {
+          saveState = 'saveError';
+        })
+        .finally(render);
+    });
+  }
   terms.addEventListener('input', () => {
     termsDirty = true;
     termsState = undefined;

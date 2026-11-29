@@ -59,9 +59,19 @@ button:disabled {
 .panel-header {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: space-between;
   gap: 12px;
   margin-bottom: 8px;
+}
+.zero-egress-pill {
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.03em;
+  color: #006b85;
+  background: #e4f4f8;
+  border: 1px solid #c3e2ec;
+  border-radius: 999px;
+  padding: 3px 8px;
 }
 .language-control {
   display: flex;
@@ -271,15 +281,15 @@ textarea {
   background: none;
   color: #006b85;
   padding: 0;
-  min-height: 24px;
+  min-height: 22px;
   font-size: 12px;
-  margin-bottom: 14px;
+  margin-bottom: 8px;
 }
 #settings-title:focus {
   outline: none;
 }
 #settings-title {
-  margin-bottom: 14px;
+  margin-bottom: 10px;
 }
 .toggle-row {
   display: flex;
@@ -287,7 +297,7 @@ textarea {
   justify-content: space-between;
   gap: 12px;
   position: relative;
-  padding: 17px 0;
+  padding: 11px 0;
   border-top: 1px solid #dce7eb;
   border-bottom: 1px solid #dce7eb;
   cursor: pointer;
@@ -344,16 +354,75 @@ input:disabled + .switch-track {
   opacity: 0.5;
 }
 .save-status {
-  min-height: 18px;
+  min-height: 16px;
   font-size: 11px;
   color: #006b85;
-  margin: 6px 0 10px;
+  margin: 4px 0 6px;
+}
+.managed-note {
+  font-size: 11px;
+  font-weight: 600;
+  color: #006b85;
+  background: #e7f6fa;
+  border-radius: 6px;
+  padding: 6px 8px;
+  margin: 6px 0 0;
+}
+.packs-drawer {
+  margin: 0 0 10px;
+  border: 1px solid #dce7eb;
+  border-radius: 7px;
+  background: #fff;
+  padding: 6px 10px;
+}
+.packs-drawer summary {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  color: #006b85;
+  cursor: pointer;
+  user-select: none;
+}
+.packs-body {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.packs-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+}
+.pack-chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 500;
+  padding: 5px 7px;
+  border: 1px solid #c3d6de;
+  border-radius: 6px;
+  background: #f8fbfc;
+  cursor: pointer;
+}
+.pack-chip:has(input:checked) {
+  border-color: #007f9e;
+  background: #e7f6fa;
+  color: #00586e;
+}
+.pack-chip input {
+  margin: 0;
+  accent-color: #007f9e;
+}
+.vault-chip {
+  width: 100%;
 }
 .scope-note {
-  font-size: 12px;
-  line-height: 1.65;
+  font-size: 11px;
+  line-height: 16px;
   color: #536b75;
-  margin: 0 0 14px;
+  margin: 0 0 6px;
 }
 .error {
   color: #a12d2d;

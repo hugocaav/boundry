@@ -1,6 +1,6 @@
 # Boundry 0.5.1 — File Limits & Multi-Upload Credibility Benchmark
 
-Generated: 2026-11-29T04:47:10.693Z (v24.11.1, win32/x64)
+Generated: 2026-11-29T05:35:17.415Z (v24.11.1, win32/x64)
 
 ## 1. Configured File Size & Resource Limits (`src/files/limits.ts`)
 
@@ -22,12 +22,12 @@ Generated: 2026-11-29T04:47:10.693Z (v24.11.1, win32/x64)
 
 | Probe                        | Size (bytes) | Expected                            | Actual                      | Time (ms) | Pass |
 | ---------------------------- | -----------: | ----------------------------------- | --------------------------- | --------: | :--: |
-| `txt-1mb`                    |      999,977 | blocked (scanned completely)        | `blocked`                   |     124.4 | PASS |
-| `txt-4.9mb-under-char-limit` |    4,899,977 | blocked (scanned completely)        | `blocked`                   |     481.4 | PASS |
-| `txt-5.1mb-over-char-limit`  |    5,100,000 | unscannable (too_large)             | `unscannable` (`too_large`) |      16.5 | PASS |
+| `txt-1mb`                    |      999,977 | blocked (scanned completely)        | `blocked`                   |      76.8 | PASS |
+| `txt-4.9mb-under-char-limit` |    4,899,977 | blocked (scanned completely)        | `blocked`                   |     288.7 | PASS |
+| `txt-5.1mb-over-char-limit`  |    5,100,000 | unscannable (too_large)             | `unscannable` (`too_large`) |       9.5 | PASS |
 | `file-25mb-plus-1`           |   25,000,001 | unscannable (too_large) immediately | `unscannable` (`too_large`) |         0 | PASS |
-| `pdf-300-pages-at-limit`     |       86,161 | blocked (scanned completely)        | `blocked`                   |    4535.3 | PASS |
-| `pdf-301-pages-over-limit`   |       86,438 | unscannable (too_large)             | `unscannable` (`too_large`) |       4.7 | PASS |
+| `pdf-300-pages-at-limit`     |       86,161 | blocked (scanned completely)        | `blocked`                   |    2042.6 | PASS |
+| `pdf-301-pages-over-limit`   |       86,438 | unscannable (too_large)             | `unscannable` (`too_large`) |       2.4 | PASS |
 
 ## 2. Multi-Upload Credibility Suite (10 Files per File Type)
 
@@ -37,16 +37,16 @@ Each of the **9 supported formats** was tested with **10 distinct synthetic uplo
 - **Precision / Recall:** **100%** precision, **100%** recall (**0%** false-positive rate)
 - **Verified same-format native copies:** 63/63 (**100%**)
 - **Residual sensitive leaks after sanitization:** **0** (**0%**)
-- **Total processing time (all 90 files + 63 copies + re-inspections):** **1013 ms**
+- **Total processing time (all 90 files + 63 copies + re-inspections):** **552.4 ms**
 
 | Format  | Files | Exact Match | TP / TN / FP / FN | Verified Native Copies | Residual Leaks | Batch 10 Files (ms) | Median / File (ms) | Max / File (ms) |
 | ------- | ----: | :---------: | :---------------: | :--------------------: | -------------: | ------------------: | -----------------: | --------------: |
-| `TXT`   |    10 |    10/10    |      7/3/0/0      |          7/7           |              0 |                14.1 |                1.1 |               4 |
-| `MD`    |    10 |    10/10    |      7/3/0/0      |          7/7           |              0 |                 6.4 |                0.7 |               1 |
-| `CSV`   |    10 |    10/10    |      7/3/0/0      |          7/7           |              0 |                 6.8 |                0.6 |             1.4 |
-| `JSON`  |    10 |    10/10    |      7/3/0/0      |          7/7           |              0 |                 8.4 |                0.8 |             1.7 |
-| `JSONL` |    10 |    10/10    |      7/3/0/0      |          7/7           |              0 |                 6.9 |                0.7 |             1.2 |
-| `DOCX`  |    10 |    10/10    |      7/3/0/0      |          7/7           |              0 |               103.5 |                8.7 |            24.5 |
-| `XLSX`  |    10 |    10/10    |      7/3/0/0      |          7/7           |              0 |               179.3 |               17.9 |            31.6 |
-| `PPTX`  |    10 |    10/10    |      7/3/0/0      |          7/7           |              0 |               279.9 |               26.6 |            45.2 |
-| `PDF`   |    10 |    10/10    |      7/3/0/0      |          7/7           |              0 |               407.7 |               45.7 |            63.6 |
+| `TXT`   |    10 |    10/10    |      7/3/0/0      |          7/7           |              0 |                 7.6 |                0.4 |             2.3 |
+| `MD`    |    10 |    10/10    |      7/3/0/0      |          7/7           |              0 |                 3.1 |                0.4 |             0.5 |
+| `CSV`   |    10 |    10/10    |      7/3/0/0      |          7/7           |              0 |                 3.4 |                0.4 |             0.6 |
+| `JSON`  |    10 |    10/10    |      7/3/0/0      |          7/7           |              0 |                 4.2 |                0.4 |             0.7 |
+| `JSONL` |    10 |    10/10    |      7/3/0/0      |          7/7           |              0 |                 3.2 |                0.4 |             0.4 |
+| `DOCX`  |    10 |    10/10    |      7/3/0/0      |          7/7           |              0 |                66.8 |                5.4 |            18.4 |
+| `XLSX`  |    10 |    10/10    |      7/3/0/0      |          7/7           |              0 |               123.7 |               11.6 |              21 |
+| `PPTX`  |    10 |    10/10    |      7/3/0/0      |          7/7           |              0 |               180.1 |               16.6 |            31.5 |
+| `PDF`   |    10 |    10/10    |      7/3/0/0      |          7/7           |              0 |               160.3 |               16.6 |            27.7 |

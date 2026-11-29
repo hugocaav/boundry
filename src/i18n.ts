@@ -61,6 +61,7 @@ const en = {
   cancel: 'Cancel',
   edit: 'Edit prompt',
   redact: 'Redact draft',
+  redactVault: 'Redact with vault',
   proceed: 'Send anyway',
   attachAnyway: 'Attach anyway',
   redacted: 'Redacted. Review before sending.',
@@ -170,6 +171,27 @@ const en = {
   fileReason_unreadable: 'contains text that could not be decoded',
   fileReason_revisions: 'keeps earlier edited versions that cannot be inspected',
   fileNameSensitive: 'the file name itself contains sensitive information',
+  exportReceipt: 'Export receipt (.json)',
+  receiptExported: 'Verification receipt downloaded (hashes & counts only).',
+  packsTitle: 'Compliance packs',
+  packsHint: 'Optional local rule sets for regulated workflows. Zero cloud calls.',
+  pack_hipaa: 'Healthcare / HIPAA',
+  pack_devsecops: 'Dev / SecOps',
+  pack_pci: 'Finance / PCI-DSS',
+  pack_legal: 'Legal / Clinic NDA',
+  vaultToggle: 'Session vault & live unmask',
+  vaultHint:
+    'Use consistent placeholders ([EMAIL_1]) and restore real values locally in AI replies.',
+  managedNotice: 'Managed by organization policy (zero-server).',
+  zeroEgressBadge: 'Zero-egress · Local only',
+  vaultShowReal: 'Show real',
+  vaultShowPlaceholders: 'Show masked',
+  vaultClear: 'Clear vault',
+  vaultTooltip: 'Restored locally by Boundry — never sent to the AI',
+  fmt_image: 'image',
+  change_pixels_blacked_out: 'detected text burned with opaque black boxes and EXIF stripped',
+  fileReason_hidden_injection:
+    'contains suspicious hidden-text / prompt-injection instructions inside the document',
 };
 const es: typeof en = {
   protection: 'Protección',
@@ -235,6 +257,7 @@ const es: typeof en = {
   cancel: 'Cancelar',
   edit: 'Editar mensaje',
   redact: 'Ocultar datos',
+  redactVault: 'Ocultar con bóveda',
   proceed: 'Enviar de todos modos',
   attachAnyway: 'Adjuntar de todos modos',
   redacted: 'Datos ocultos. Revisa antes de enviar.',
@@ -348,6 +371,28 @@ const es: typeof en = {
   fileReason_unreadable: 'contiene texto que no se pudo decodificar',
   fileReason_revisions: 'guarda versiones anteriores editadas que no se pueden revisar',
   fileNameSensitive: 'el nombre del archivo contiene información sensible',
+  exportReceipt: 'Exportar recibo (.json)',
+  receiptExported: 'Recibo de verificación descargado (solo hashes y conteos).',
+  packsTitle: 'Paquetes de cumplimiento',
+  packsHint: 'Reglas locales opcionales para entornos regulados. Cero llamadas a la nube.',
+  pack_hipaa: 'Salud / HIPAA',
+  pack_devsecops: 'Dev / SecOps',
+  pack_pci: 'Finanzas / PCI-DSS',
+  pack_legal: 'Legal / NDA Clínica',
+  vaultToggle: 'Bóveda de sesión y desenmascarado',
+  vaultHint:
+    'Usa marcadores consistentes ([EMAIL_1]) y restaura valores reales localmente en las respuestas.',
+  managedNotice: 'Administrado por política organizacional (sin servidor).',
+  zeroEgressBadge: 'Cero salida · Solo local',
+  vaultShowReal: 'Ver reales',
+  vaultShowPlaceholders: 'Ver ocultos',
+  vaultClear: 'Limpiar bóveda',
+  vaultTooltip: 'Restaurado localmente por Boundry — nunca enviado a la IA',
+  fmt_image: 'imagen',
+  change_pixels_blacked_out:
+    'texto sensible cubierto en píxeles negros y metadatos EXIF eliminados',
+  fileReason_hidden_injection:
+    'contiene texto oculto sospechoso o instrucciones de prompt injection en el documento',
 };
 let language: Language = 'en';
 const listeners = new Set<() => void>();

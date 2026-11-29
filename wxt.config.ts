@@ -5,8 +5,12 @@ export default defineConfig({
     name: 'Boundry',
     description:
       'Local sensitive-data checks before prompts and attached files reach ChatGPT, Claude, Gemini or Copilot.',
-    version: '0.5.1',
+    version: '1.0.0',
     permissions: ['storage', 'activeTab', 'offscreen'],
+    content_security_policy: {
+      extension_pages:
+        "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'; connect-src 'self'; default-src 'self';",
+    },
     action: { default_title: 'Boundry' },
     web_accessible_resources: [
       {

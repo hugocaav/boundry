@@ -31,6 +31,9 @@ export interface SiteAdapter {
 
   /** The visible message box around the editor (notices float above it). */
   frame?(composer: Composer): Element | null;
+
+  /** AI assistant response containers where local SessionVault placeholders can be unmasked. */
+  responseContainers?(): Element[];
 }
 
 const visible = (el: HTMLElement) => el.isConnected && el.getClientRects().length > 0;
@@ -54,6 +57,7 @@ interface Site {
   stop: string;
   attachments: string;
   unsupported?: string;
+  responses?: string;
   guard: { send: string; editor: string };
 }
 
@@ -82,6 +86,7 @@ const SITES: Site[] = [
       '[data-testid*="attachment"], [data-testid*="file-upload"], [data-composer-file], [data-boundry-attachment], button[aria-label^="Remove file"], button[aria-label^="Remove attachment"]',
     unsupported:
       '[data-message-author-role="user"] [contenteditable="true"], [data-testid="voice-mode-dialog"]',
+    responses: '[data-message-author-role="assistant"]',
     guard: {
       send: '[data-composer-body] button[type="submit"], [data-composer-body] button[data-testid="send-button"]',
       editor: '[data-composer-body] [role="textbox"]',
@@ -97,6 +102,7 @@ const SITES: Site[] = [
     stop: 'button[aria-label="Stop response"], button[aria-label="Stop Response"]',
     attachments:
       '[data-testid="file-thumbnail"], [data-boundry-attachment], button[aria-label^="Remove file"], button[aria-label^="Remove attachment"]',
+    responses: '[data-testid="assistant-message"], .font-claude-message, [data-is-streaming]',
     guard: {
       send: 'fieldset button[aria-label="Send message"]',
       editor: '.ProseMirror[contenteditable="true"]',
@@ -112,6 +118,7 @@ const SITES: Site[] = [
     stop: 'button[aria-label="Stop response"]',
     attachments:
       'uploader-file-preview, [data-test-id*="file-preview"], [data-boundry-attachment], button[aria-label^="Remove file"]',
+    responses: 'model-response, message-content, .model-response-text',
     guard: {
       send: '.input-area button[aria-label="Send message"]',
       editor: 'rich-textarea [role="textbox"]',
@@ -127,6 +134,7 @@ const SITES: Site[] = [
     stop: 'button[data-testid="stop-button"], button[aria-label="Interrupt message"], button[aria-label="Stop"]',
     attachments:
       '[data-testid="attachment-preview"], [data-boundry-attachment], button[aria-label^="Remove attachment"], button[aria-label^="Remove file"]',
+    responses: '[data-content="ai-message"], .ac-textBlock',
     guard: {
       send: 'button[data-testid="submit-button"]',
       editor: 'textarea#userInput, textarea[data-testid="composer-input"]',
@@ -145,6 +153,7 @@ const SITES: Site[] = [
     stop: 'button.fai-SendButton[aria-label^="Stop"], button[aria-label="Stop generating"]',
     attachments:
       '[data-testid*="attachment" i], [data-testid*="filechip" i], [data-boundry-attachment], button[aria-label^="Remove file"], button[aria-label^="Remove attachment"]',
+    responses: '[data-tid="message-pane-layout"] [role="article"]',
     guard: {
       send: '#m365-chat-input-shared-container button.fai-SendButton',
       editor: '#m365-chat-editor-target-element',
@@ -214,6 +223,9 @@ function siteAdapter(site: Site): SiteAdapter {
     guard: site.guard,
 
     frame: scope,
+
+    responseContainers: () =>
+      site.responses ? [...document.querySelectorAll(site.responses)] : [],
   };
 }
 
@@ -244,6 +256,10 @@ export function resolveAdapter(location: Pick<Location, 'hostname' | 'port'>): S
       unsupported: () => false,
 
       frame: (c) => c.closest('form'),
+
+      responseContainers: () => [
+        ...document.querySelectorAll('#response, [data-boundry-response]'),
+      ],
     };
 
   const site = SITES.find((s) => s.hosts.includes(location.hostname));

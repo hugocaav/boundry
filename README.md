@@ -1,6 +1,6 @@
-# Boundry v0.5.1 — local checks before prompts and files reach AI chat sites
+# Boundry v1.0.0 — Local Verifiable AI Airlock (Open Source / MIT)
 
-Boundry is an Edge/Chrome (Manifest V3) extension. It checks what you are about to send to **ChatGPT, Claude, Gemini, Copilot or Microsoft 365 Copilot** on your own device, before it leaves the browser. No server, API key or account is involved.
+Boundry is an Open Source Edge/Chrome (Manifest V3) extension that acts as a **local verifiable privacy airlock** before prompts and files reach **ChatGPT, Claude, Gemini, Copilot or Microsoft 365 Copilot**. Everything runs on your device with manifest-enforced zero external egress (`connect-src 'self'`). No server, API key or account is involved.
 
 | Category                                                      | What happens                                                |
 | ------------------------------------------------------------- | ----------------------------------------------------------- |
@@ -12,6 +12,10 @@ Boundry is an Edge/Chrome (Manifest V3) extension. It checks what you are about 
 - **Messages**: Enter, the Send button and form submits are checked before the site's own code runs. Redaction replaces values in the draft and never sends by itself.
 - **Files** ([`docs/FILE-PROTECTION.md`](docs/FILE-PROTECTION.md)): every file chosen, dropped or pasted is held back before the site's code sees it and inspected locally. This covers PDF, Word, Excel, PowerPoint and text formats, including the file name. Images, scans, archives, encrypted, legacy-Office and unknown files are rejected as uninspectable, never treated as safe.
 - **Sanitized copies**: instead of a blocked original you can attach a new file of the same format (Word, Excel, PowerPoint, a PDF subset, CSV, JSON, text) with sensitive values replaced and pictures that cannot be inspected removed, or the same file under a safe name when only its name was sensitive. Each copy is verified independently and re-inspected before delivery, and the review lists what changed. When no same-format copy is possible, a text-only copy is a separate, labelled choice that loses layout, formatting, pictures and charts.
+- **Round-Trip Session Vault & Live DOM Unmask**: click **Redact with vault** (or enable in Settings) to replace sensitive values with consistent RAM-only numbered placeholders (`[EMAIL_1]`, `[EMAIL_2]`, `[PHONE_1]`) so AI replies keep context, then restore real values visually in your browser DOM with 1-click **Show masked / Show real** and **Clear vault** controls.
+- **Compliance Packs & Zero-Server IT Policy**: one-click local rule packs (**Healthcare / HIPAA**, **Dev / SecOps**, **Finance / PCI-DSS**, **Legal / Clinic NDA**) plus `chrome.storage.managed` support for Intune/GPO deployment without any backend server.
+- **Verifiable Sanitization Receipts**: export a zero-secret `.json` audit receipt containing original vs. sanitized SHA-256 hashes, transformation list, and zero-residual-leak verification.
+- **Hidden-text & Image Metadata Defense**: catches concealed white/tiny/vanished indirect prompt-injection text inside OOXML documents and scans PNG (`tEXt`/`iTXt`/`zTXt`) and JPEG (`EXIF`/`XMP`/`COM`) metadata while keeping raw uninspected image pixels fail-closed.
 - **Company terms** (Settings): whole-term, case-insensitive matching, including accented text.
 - **Activity summary** (popup): 7-day counts with Export and Clear. Counts and category names only.
 - **English/Spanish** interface.
@@ -50,7 +54,7 @@ Stored locally: on/off, company terms, language and dated activity counts. Never
 
 ## Documents
 
-Current: `docs/remediation/` (0.5.1 remediation plan, changelog, results, security verification, TA update), `docs/results/CREDIBILITY-BENCHMARK.md` (max file size limits and 10-files-per-type credibility benchmark), `docs/ARCHITECTURE.md`, `docs/FILE-PROTECTION.md`, `docs/TESTING.md`, `docs/TEST-GUIDE.md`, `docs/DEMO.md`, `docs/ROADMAP.md`.
+Current: `docs/TA-FINAL-DEMO-REPORT.md` (v1.0.0 TA presentation & live demo playbook), `docs/COMPETITOR-COMPARISON.md`, `docs/results/CREDIBILITY-BENCHMARK.md` & `docs/results/e2e-credibility-report.json` (max file size limits and 10-files-per-type credibility proof in Node & real Chromium), `docs/remediation/` (0.5.1 remediation evidence), `docs/ARCHITECTURE.md`, `docs/FILE-PROTECTION.md`, `docs/TESTING.md`, `docs/TEST-GUIDE.md`, `docs/DEMO.md`, `docs/ROADMAP.md`.
 Historical (kept as written, not current behaviour): `docs/TECHNICAL-REPORT.md` (0.3.3), `docs/LIVE-DEMO-RESULTS.md` and `docs/COBERTURA-DEMO.md` (0.2.x), and dated files in `docs/results/`.
 
 ## License

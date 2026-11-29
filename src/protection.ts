@@ -9,14 +9,24 @@ import type { ActivityEvent } from './activity';
 import { onLanguageChange, t } from './i18n';
 import { createAttachmentGate, type ReviewItem } from './files/gate';
 import { isolatedCopy, isolatedInspect } from './files/isolate';
+import { buildSanitizationReceipt } from './receipts';
+import { SessionVault } from './vault/session-vault';
+import { createLiveUnmasker } from './vault/unmask';
 
-export const VERSION = '0.5.1';
+export const VERSION = '1.0.0';
 type Snapshot = { composer: Composer; text: string; route: string; revision: number };
 export function installProtection(adapter: SiteAdapter, initial: Settings) {
   let settings = initial,
     ready = false,
     disposed = false,
     revision = 0;
+  const vault = new SessionVault();
+  const unmasker = createLiveUnmasker(
+    vault,
+    () => adapter.responseContainers?.() ?? [],
+    () => t('vaultTooltip'),
+  );
+  const assess = (text: string) => assessDemo(text, settings.terms, settings.packs ?? []);
   let review: Snapshot | undefined,
     closeDialog: (() => void) | undefined,
     permit: Snapshot | undefined;
@@ -190,72 +200,74 @@ export function installProtection(adapter: SiteAdapter, initial: Settings) {
     const original = review;
     if (result.findings.length)
       report(result.decision === 'BLOCK' ? 'blocked' : 'warned', result.findings);
+    const applyRedaction = (useVault: boolean) => {
+      if (!matches(original)) {
+        close();
+        return;
+      }
+      const fresh = assess(readComposer(c));
+      if (fresh.reason) {
+        close();
+        warn(fresh, c);
+        return;
+      }
+      const sanitized = useVault
+        ? vault.redactText(readComposer(c), fresh.findings)
+        : redact(readComposer(c), fresh.findings);
+      close();
+      if (!writeComposer(c, sanitized)) {
+        syncBlocked = readComposer(c);
+        error = 'sync_error';
+        warn({ decision: 'BLOCK', findings: [], reason: 'sync_error' }, c);
+        return;
+      }
+      // Some editors (Lexical/M365) apply the change later and store invisible characters
+      // (NBSP, zero-width, trailing empty line); allow 1.5 s and ignore those differences.
+      const deadline = Date.now() + 1500;
+      const visible = (s: string) =>
+        s
+          .replace(/\p{Cf}/gu, '')
+          .replace(/\s+/g, ' ')
+          .trim();
+      const verify = () => {
+        if (
+          disposed ||
+          !c.isConnected ||
+          adapter.composer() !== c ||
+          location.href !== original.route
+        )
+          return;
+        if (visible(readComposer(c)) !== visible(sanitized)) {
+          if (Date.now() < deadline) {
+            requestAnimationFrame(verify);
+            return;
+          }
+          syncBlocked = readComposer(c);
+          error = 'sync_error';
+          warn({ decision: 'BLOCK', findings: [], reason: 'sync_error' }, c);
+          return;
+        }
+        error = undefined;
+        report('redacted', fresh.findings);
+        showNotice(c, () => t('redacted'), 10_000);
+        c.focus();
+      };
+      requestAnimationFrame(() => requestAnimationFrame(verify));
+    };
     closeDialog = showWarning(result, {
       close,
       edit: () => {
         close();
         if (c.isConnected) c.focus();
       },
-      redact: result.reason
-        ? undefined
-        : () => {
-            if (!matches(original)) {
-              close();
-              return;
-            }
-            const fresh = assessDemo(readComposer(c), settings.terms);
-            if (fresh.reason) {
-              close();
-              warn(fresh, c);
-              return;
-            }
-            const sanitized = redact(readComposer(c), fresh.findings);
-            close();
-            if (!writeComposer(c, sanitized)) {
-              syncBlocked = readComposer(c);
-              error = 'sync_error';
-              warn({ decision: 'BLOCK', findings: [], reason: 'sync_error' }, c);
-              return;
-            }
-            // Some editors (Lexical/M365) apply the change later and store invisible characters
-            // (NBSP, zero-width, trailing empty line); allow 1.5 s and ignore those differences.
-            const deadline = Date.now() + 1500;
-            const visible = (s: string) =>
-              s
-                .replace(/\p{Cf}/gu, '')
-                .replace(/\s+/g, ' ')
-                .trim();
-            const verify = () => {
-              if (
-                disposed ||
-                !c.isConnected ||
-                adapter.composer() !== c ||
-                location.href !== original.route
-              )
-                return;
-              if (visible(readComposer(c)) !== visible(sanitized)) {
-                if (Date.now() < deadline) {
-                  requestAnimationFrame(verify);
-                  return;
-                }
-                syncBlocked = readComposer(c);
-                error = 'sync_error';
-                warn({ decision: 'BLOCK', findings: [], reason: 'sync_error' }, c);
-                return;
-              }
-              error = undefined;
-              report('redacted', fresh.findings);
-              showNotice(c, () => t('redacted'), 10_000);
-              c.focus();
-            };
-            requestAnimationFrame(() => requestAnimationFrame(verify));
-          },
+      redact: result.reason ? undefined : () => applyRedaction(Boolean(settings.vaultEnabled)),
+      redactVault: result.reason || settings.vaultEnabled ? undefined : () => applyRedaction(true),
       proceed:
         result.decision === 'WARN' && !result.reason
           ? () => {
               if (
                 !matches(original) ||
-                assessDemo(readComposer(c), settings.terms).decision !== 'WARN' ||
+                assess(readComposer(c)).decision !== 'WARN' ||
                 !attachmentsApproved(c)
               ) {
                 close();
@@ -327,7 +339,7 @@ export function installProtection(adapter: SiteAdapter, initial: Settings) {
         let editor = target.closest<HTMLElement>(adapter.guard.editor);
         for (let n = target.parentElement, i = 0; !editor && n && i < 10; n = n.parentElement, i++)
           editor = n.querySelector<HTMLElement>(adapter.guard.editor);
-        const found = editor ? assessDemo(readComposer(editor), settings.terms) : undefined;
+        const found = editor ? assess(readComposer(editor)) : undefined;
         if (found?.findings.length && !closeDialog) {
           report(found.decision === 'BLOCK' ? 'blocked' : 'warned', found.findings);
           closeDialog = showWarning({ ...found, decision: 'BLOCK' }, { close });
@@ -359,7 +371,7 @@ export function installProtection(adapter: SiteAdapter, initial: Settings) {
     // is stopped for another reason (settings loading, site busy, previous send still pending).
     const explain = () => {
       stop();
-      const found = assessDemo(text, settings.terms);
+      const found = assess(text);
       if (found.findings.length && !(review && matches(review))) warn(found, c);
     };
     if (!ready) return explain();
@@ -372,7 +384,7 @@ export function installProtection(adapter: SiteAdapter, initial: Settings) {
           warn({ decision: 'BLOCK', findings: [], reason: 'attachments' }, c);
         return;
       }
-      if (assessDemo(text, settings.terms).findings.length) explain();
+      if (assess(text).findings.length) explain();
       return;
     }
     const attached = chipCount(c) > 0;
@@ -409,7 +421,7 @@ export function installProtection(adapter: SiteAdapter, initial: Settings) {
         ? { decision: 'BLOCK', findings: [], reason: 'attachments' }
         : syncBlocked === text
           ? { decision: 'BLOCK', findings: [], reason: 'sync_error' }
-          : assessDemo(text, settings.terms);
+          : assess(text);
     if (result.decision === 'ALLOW' || (result.decision === 'WARN' && permit && matches(permit))) {
       permit = undefined;
       begin(snapshot(c), event);
@@ -524,6 +536,26 @@ export function installProtection(adapter: SiteAdapter, initial: Settings) {
             ...(native ? (['fileCopyNote'] as const) : []),
             ...(text ? (['fileSanitizedNote'] as const) : []),
           ],
+          exportReceipt:
+            native || text
+              ? () => {
+                  void buildSanitizationReceipt(items, {
+                    version: VERSION,
+                    site: adapter.name,
+                    terms: settings.terms,
+                  }).then((receipt) => {
+                    const url = URL.createObjectURL(
+                      new Blob([JSON.stringify(receipt, null, 2)], { type: 'application/json' }),
+                    );
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `boundry-receipt-${new Date().toISOString().slice(0, 10)}.json`;
+                    a.click();
+                    setTimeout(() => URL.revokeObjectURL(url), 1000);
+                    showNotice(adapter.composer(), () => t('receiptExported'), 5_000);
+                  });
+                }
+              : undefined,
           proceed: act(actions.attachAnyway),
           proceedLabel: 'attachAnyway',
         },
@@ -540,7 +572,7 @@ export function installProtection(adapter: SiteAdapter, initial: Settings) {
     if (!ready || !settings.enabled || !c || !text || !(event.target instanceof Node)) return;
     if (event.target !== c && !c.contains(event.target)) return;
     // Early heads-up only: the paste goes through and the send-time check still applies.
-    const found = [...new Set(assessDemo(text, settings.terms).findings.map((f) => f.type))];
+    const found = [...new Set(assess(text).findings.map((f) => f.type))];
     if (found.length)
       showNotice(
         c,
@@ -558,11 +590,47 @@ export function installProtection(adapter: SiteAdapter, initial: Settings) {
   const badgeStyle = document.createElement('style');
   badgeStyle.textContent = `
     :host { all:initial; color-scheme:light; }
-    .badge { position:fixed; bottom:8px; right:8px; z-index:2147483646; max-width:calc(100vw - 16px); background:#0086a8; color:#fff; border:1px solid #0086a8; border-radius:8px; padding:8px 12px; font:600 12px/1.4 'Boundry DM Sans',sans-serif; }
+    .badge { position:fixed; bottom:8px; right:8px; z-index:2147483646; max-width:calc(100vw - 16px); background:#0086a8; color:#fff; border:1px solid #0086a8; border-radius:8px; padding:8px 12px; font:600 12px/1.4 'Boundry DM Sans',sans-serif; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+    .vault-bar { display:inline-flex; align-items:center; gap:6px; border-left:1px solid rgba(255,255,255,.35); padding-left:8px; font-weight:500; font-size:11px; }
+    .vault-bar[hidden] { display:none; }
+    .vault-btn { border:1px solid rgba(255,255,255,.45); background:rgba(255,255,255,.14); color:#fff; border-radius:5px; padding:2px 6px; font:600 11px 'Boundry DM Sans',sans-serif; cursor:pointer; }
+    .vault-btn:hover { background:rgba(255,255,255,.26); }
     ::selection { color:#fff; background:#004b60; text-shadow:none; }
   `;
   const badgeWrap = document.createElement('div');
   badgeWrap.className = 'badge';
+  const vaultBar = document.createElement('div');
+  vaultBar.className = 'vault-bar';
+  vaultBar.hidden = true;
+  const vaultToggleBtn = document.createElement('button');
+  vaultToggleBtn.type = 'button';
+  vaultToggleBtn.className = 'vault-btn';
+  vaultToggleBtn.setAttribute('data-boundry-vault-toggle', '');
+  vaultToggleBtn.addEventListener('click', () => {
+    unmasker.setRevealed(!unmasker.isRevealed());
+    renderVault();
+  });
+  const vaultClearBtn = document.createElement('button');
+  vaultClearBtn.type = 'button';
+  vaultClearBtn.className = 'vault-btn';
+  vaultClearBtn.setAttribute('data-boundry-vault-clear', '');
+  vaultClearBtn.addEventListener('click', () => {
+    unmasker.clear();
+    renderVault();
+  });
+  vaultBar.append(vaultToggleBtn, vaultClearBtn);
+  const renderVault = () => {
+    const count = vault.size();
+    if (count === 0) {
+      vaultBar.remove();
+      return;
+    }
+    vaultBar.hidden = false;
+    vaultToggleBtn.textContent = `${unmasker.isRevealed() ? t('vaultShowPlaceholders') : t('vaultShowReal')} (${count})`;
+    vaultClearBtn.textContent = t('vaultClear');
+    if (!vaultBar.isConnected) badgeWrap.append(vaultBar);
+  };
+  const unvaultBadge = vault.onChange(renderVault);
   badgeWrap.append(badgeLabel);
   badgeRoot.append(badgeStyle, badgeWrap);
   document.documentElement.append(badge);
@@ -612,6 +680,8 @@ export function installProtection(adapter: SiteAdapter, initial: Settings) {
   };
   const unlanguage = onLanguageChange(() => {
     renderStatus();
+    renderVault();
+    unmasker.scan();
     const notice = document.querySelector('[data-boundry-notice]');
     if (notice && noticeCopy) notice.textContent = noticeCopy();
   });
@@ -667,16 +737,20 @@ export function installProtection(adapter: SiteAdapter, initial: Settings) {
       gate.reset();
       close();
       clearPending();
+      if (!next.enabled) unmasker.clear();
       revision++;
       settings = next;
       ready = true;
       error = undefined;
+      renderVault();
     },
     dispose() {
       disposed = true;
       gate.reset();
       close();
       clearPending();
+      unmasker.dispose();
+      unvaultBadge();
       clearInterval(timer);
       observer.disconnect();
       for (const [event, fn] of fileEvents) window.removeEventListener(event, fn, true);

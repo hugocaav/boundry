@@ -19,7 +19,8 @@ export type FileReason =
   | 'embedded'
   | 'macros'
   | 'unreadable' // text that could not be decoded (e.g. PDF fonts without Unicode maps)
-  | 'revisions'; // PDF incremental updates: earlier versions of the text remain in the file
+  | 'revisions' // PDF incremental updates: earlier versions of the text remain in the file
+  | 'hidden_injection'; // concealed white/tiny/vanished text carrying prompt-injection instructions
 
 /** Output of a format extractor. No text means the file could not be inspected at all. */
 export interface Extraction {

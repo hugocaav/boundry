@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-29T04:47:10.693Z",
+  "generatedAt": "2026-11-29T05:35:17.415Z",
   "version": "0.5.1",
   "environment": { "node": "v24.11.1", "platform": "win32", "arch": "x64" },
   "configuredLimits": {
@@ -24,7 +24,7 @@
       "actualStatus": "blocked",
       "actualReason": null,
       "passed": true,
-      "elapsedMs": 124.4
+      "elapsedMs": 76.8
     },
     {
       "id": "txt-4.9mb-under-char-limit",
@@ -34,7 +34,7 @@
       "actualStatus": "blocked",
       "actualReason": null,
       "passed": true,
-      "elapsedMs": 481.4
+      "elapsedMs": 288.7
     },
     {
       "id": "txt-5.1mb-over-char-limit",
@@ -44,7 +44,7 @@
       "actualStatus": "unscannable",
       "actualReason": "too_large",
       "passed": true,
-      "elapsedMs": 16.5
+      "elapsedMs": 9.5
     },
     {
       "id": "file-25mb-plus-1",
@@ -64,7 +64,7 @@
       "actualStatus": "blocked",
       "actualReason": null,
       "passed": true,
-      "elapsedMs": 4535.3
+      "elapsedMs": 2042.6
     },
     {
       "id": "pdf-301-pages-over-limit",
@@ -74,7 +74,7 @@
       "actualStatus": "unscannable",
       "actualReason": "too_large",
       "passed": true,
-      "elapsedMs": 4.7
+      "elapsedMs": 2.4
     }
   ],
   "credibilitySummary": {
@@ -89,7 +89,7 @@
     "nativeCopiesAttempted": 63,
     "nativeCopiesVerified": 63,
     "residualLeaks": 0,
-    "totalMs": 1013,
+    "totalMs": 552.4,
     "classificationAccuracyPct": 100,
     "precisionPct": 100,
     "recallPct": 100,
@@ -110,9 +110,9 @@
       "nativeCopiesAttempted": 7,
       "nativeCopiesVerified": 7,
       "residualLeaks": 0,
-      "batchTotalMs": 14.1,
-      "medianFileMs": 1.1,
-      "maxFileMs": 4,
+      "batchTotalMs": 7.6,
+      "medianFileMs": 0.4,
+      "maxFileMs": 2.3,
       "failures": []
     },
     {
@@ -126,9 +126,9 @@
       "nativeCopiesAttempted": 7,
       "nativeCopiesVerified": 7,
       "residualLeaks": 0,
-      "batchTotalMs": 6.4,
-      "medianFileMs": 0.7,
-      "maxFileMs": 1,
+      "batchTotalMs": 3.1,
+      "medianFileMs": 0.4,
+      "maxFileMs": 0.5,
       "failures": []
     },
     {
@@ -142,9 +142,9 @@
       "nativeCopiesAttempted": 7,
       "nativeCopiesVerified": 7,
       "residualLeaks": 0,
-      "batchTotalMs": 6.8,
-      "medianFileMs": 0.6,
-      "maxFileMs": 1.4,
+      "batchTotalMs": 3.4,
+      "medianFileMs": 0.4,
+      "maxFileMs": 0.6,
       "failures": []
     },
     {
@@ -158,9 +158,9 @@
       "nativeCopiesAttempted": 7,
       "nativeCopiesVerified": 7,
       "residualLeaks": 0,
-      "batchTotalMs": 8.4,
-      "medianFileMs": 0.8,
-      "maxFileMs": 1.7,
+      "batchTotalMs": 4.2,
+      "medianFileMs": 0.4,
+      "maxFileMs": 0.7,
       "failures": []
     },
     {
@@ -174,9 +174,9 @@
       "nativeCopiesAttempted": 7,
       "nativeCopiesVerified": 7,
       "residualLeaks": 0,
-      "batchTotalMs": 6.9,
-      "medianFileMs": 0.7,
-      "maxFileMs": 1.2,
+      "batchTotalMs": 3.2,
+      "medianFileMs": 0.4,
+      "maxFileMs": 0.4,
       "failures": []
     },
     {
@@ -190,9 +190,9 @@
       "nativeCopiesAttempted": 7,
       "nativeCopiesVerified": 7,
       "residualLeaks": 0,
-      "batchTotalMs": 103.5,
-      "medianFileMs": 8.7,
-      "maxFileMs": 24.5,
+      "batchTotalMs": 66.8,
+      "medianFileMs": 5.4,
+      "maxFileMs": 18.4,
       "failures": []
     },
     {
@@ -206,9 +206,9 @@
       "nativeCopiesAttempted": 7,
       "nativeCopiesVerified": 7,
       "residualLeaks": 0,
-      "batchTotalMs": 179.3,
-      "medianFileMs": 17.9,
-      "maxFileMs": 31.6,
+      "batchTotalMs": 123.7,
+      "medianFileMs": 11.6,
+      "maxFileMs": 21,
       "failures": []
     },
     {
@@ -222,9 +222,9 @@
       "nativeCopiesAttempted": 7,
       "nativeCopiesVerified": 7,
       "residualLeaks": 0,
-      "batchTotalMs": 279.9,
-      "medianFileMs": 26.6,
-      "maxFileMs": 45.2,
+      "batchTotalMs": 180.1,
+      "medianFileMs": 16.6,
+      "maxFileMs": 31.5,
       "failures": []
     },
     {
@@ -238,9 +238,9 @@
       "nativeCopiesAttempted": 7,
       "nativeCopiesVerified": 7,
       "residualLeaks": 0,
-      "batchTotalMs": 407.7,
-      "medianFileMs": 45.7,
-      "maxFileMs": 63.6,
+      "batchTotalMs": 160.3,
+      "medianFileMs": 16.6,
+      "maxFileMs": 27.7,
       "failures": []
     }
   ]

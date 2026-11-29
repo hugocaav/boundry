@@ -1,4 +1,5 @@
 import { expired, LIMITS, pause, type Budget } from './limits';
+import { hasHiddenPromptInjection } from './injection';
 import type { Extraction } from './types';
 import { decodeXml, parseXml } from './xml';
 import { listZip, readEntry, ZipError } from './zip';
@@ -282,25 +283,32 @@ export async function extractOoxml(bytes: Uint8Array, budget: Budget): Promise<E
     hidden.push(xmlEverything(rest), ...inner.map(xmlEverything));
   }
   // OOXML never needs a DTD; a part that declares one could expand entities we do not.
-  for (const n of names) if (hasDoctype(read(n)) || illFormed.has(n)) uninspectable.push(n);
+  let hiddenInjection = false;
+  for (const n of names) {
+    const content = read(n);
+    if (hasDoctype(content) || illFormed.has(n)) uninspectable.push(n);
+    if (!hiddenInjection && hasHiddenPromptInjection(content)) hiddenInjection = true;
+  }
   // The reason names the most significant gap: content beyond the preview parts comes first.
   const gaps = uninspectable.filter((n) => !THUMBNAIL.test(n) && !PRINTER.test(n));
   return {
     format: kind,
     text,
     extra: hidden.join('\n'),
-    complete: uninspectable.length === 0,
+    complete: uninspectable.length === 0 && !hiddenInjection,
     uninspected: uninspectable,
-    reason: !uninspectable.length
-      ? undefined
-      : !gaps.length
-        ? 'preview'
-        : gaps.some((n) => /vbaProject\.bin$/i.test(n))
-          ? 'macros'
-          : gaps.every((n) => XML_PART.test(n))
-            ? 'unreadable'
-            : gaps.every((n) => PICTURE.test(n))
-              ? 'images'
-              : 'embedded',
+    reason: hiddenInjection
+      ? 'hidden_injection'
+      : !uninspectable.length
+        ? undefined
+        : !gaps.length
+          ? 'preview'
+          : gaps.some((n) => /vbaProject\.bin$/i.test(n))
+            ? 'macros'
+            : gaps.every((n) => XML_PART.test(n))
+              ? 'unreadable'
+              : gaps.every((n) => PICTURE.test(n))
+                ? 'images'
+                : 'embedded',
   };
 }

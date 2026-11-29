@@ -1,0 +1,74 @@
+{
+  "generatedAt": "2026-11-29T05:35:09.006Z",
+  "engine": "Playwright Chromium + real unpacked Boundry 1.0 MV3 extension",
+  "totalFilesUploaded": 90,
+  "totalDelivered": 90,
+  "totalResidualLeaks": 0,
+  "maxBatchGuardPassed": true,
+  "maxFileBytesGuardPassed": true,
+  "perFormat": [
+    {
+      "format": "txt",
+      "files": 10,
+      "delivered": 10,
+      "leaks": 0,
+      "ms": 2878
+    },
+    {
+      "format": "md",
+      "files": 10,
+      "delivered": 10,
+      "leaks": 0,
+      "ms": 2856
+    },
+    {
+      "format": "csv",
+      "files": 10,
+      "delivered": 10,
+      "leaks": 0,
+      "ms": 2498
+    },
+    {
+      "format": "json",
+      "files": 10,
+      "delivered": 10,
+      "leaks": 0,
+      "ms": 2845
+    },
+    {
+      "format": "jsonl",
+      "files": 10,
+      "delivered": 10,
+      "leaks": 0,
+      "ms": 2845
+    },
+    {
+      "format": "docx",
+      "files": 10,
+      "delivered": 10,
+      "leaks": 0,
+      "ms": 2864
+    },
+    {
+      "format": "xlsx",
+      "files": 10,
+      "delivered": 10,
+      "leaks": 0,
+      "ms": 2861
+    },
+    {
+      "format": "pptx",
+      "files": 10,
+      "delivered": 10,
+      "leaks": 0,
+      "ms": 2852
+    },
+    {
+      "format": "pdf",
+      "files": 10,
+      "delivered": 10,
+      "leaks": 0,
+      "ms": 2858
+    }
+  ]
+}

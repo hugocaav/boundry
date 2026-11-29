@@ -1,12 +1,12 @@
 {
-  "generated": "2026-11-18T23:45:42.346Z",
+  "generated": "2026-11-29T05:31:47.392Z",
   "loops": 3,
   "jobsPerLoop": 6,
   "maxRunning": 2,
   "runs": [
     {
       "max": 2,
-      "ms": 738,
+      "ms": 1296,
       "results": [
         "book.boundry-redacted.xlsx",
         "blocked",
@@ -18,7 +18,7 @@
     },
     {
       "max": 2,
-      "ms": 715,
+      "ms": 1072,
       "results": [
         "book.boundry-redacted.xlsx",
         "blocked",
@@ -30,7 +30,7 @@
     },
     {
       "max": 2,
-      "ms": 719,
+      "ms": 1100,
       "results": [
         "book.boundry-redacted.xlsx",
         "blocked",
