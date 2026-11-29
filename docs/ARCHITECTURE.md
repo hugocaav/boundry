@@ -1,4 +1,4 @@
-# Boundry architecture (0.5.0)
+# Boundry architecture (0.5.1)
 
 **Detection** — `src/core/detector.ts` finds SSN (dashed and context-labelled compact forms), email, phone, Luhn-valid cards, password assignments, known token formats, assigned/Bearer secrets, private key blocks and company terms. Company terms match as whole terms, case-insensitively with Unicode simple case folding, in composed or decomposed form, with any whitespace run matching any other; offsets are taken from the original text. `src/profile.ts` maps API/Bearer findings to Token, adds JWT and conservative high-entropy rules (readable identifiers and paths excluded), and applies the fixed `POLICY` table: SSN, token, password, private key and card BLOCK; email, phone and company terms WARN. `assessFile` scans text beyond the 100,000-unit prompt cap in overlapping windows without counting a finding twice.
 

@@ -6,5 +6,6 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "types": ["node", "vite/client"]
-  }
+  },
+  "exclude": [".output", "node_modules", "docs/remediation/evidence"]
 }

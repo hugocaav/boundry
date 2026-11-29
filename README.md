@@ -50,5 +50,9 @@ Stored locally: on/off, company terms, language and dated activity counts. Never
 
 ## Documents
 
-Current: `docs/remediation/` (0.5.1 remediation plan, changelog, results, security verification, TA update), `docs/ARCHITECTURE.md`, `docs/FILE-PROTECTION.md`, `docs/TESTING.md`, `docs/TEST-GUIDE.md`, `docs/DEMO.md`, `docs/ROADMAP.md`.
+Current: `docs/remediation/` (0.5.1 remediation plan, changelog, results, security verification, TA update), `docs/results/CREDIBILITY-BENCHMARK.md` (max file size limits and 10-files-per-type credibility benchmark), `docs/ARCHITECTURE.md`, `docs/FILE-PROTECTION.md`, `docs/TESTING.md`, `docs/TEST-GUIDE.md`, `docs/DEMO.md`, `docs/ROADMAP.md`.
 Historical (kept as written, not current behaviour): `docs/TECHNICAL-REPORT.md` (0.3.3), `docs/LIVE-DEMO-RESULTS.md` and `docs/COBERTURA-DEMO.md` (0.2.x), and dated files in `docs/results/`.
+
+## License
+
+MIT — see [`LICENSE`](LICENSE).

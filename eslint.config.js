@@ -11,6 +11,7 @@ export default tseslint.config(
       'test-results/**',
       'playwright-report/**',
       'work/**',
+      'docs/remediation/evidence/**',
     ],
   },
   js.configs.recommended,

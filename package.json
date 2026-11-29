@@ -2,6 +2,11 @@
   "name": "boundry",
   "version": "0.5.1",
   "private": true,
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/hugocaav/boundry.git"
+  },
   "type": "module",
   "description": "Boundry: local sensitive-data checks for AI chat sites",
   "scripts": {
@@ -24,7 +29,8 @@
     "screenshots": "tsx scripts/capture-demo.ts",
     "probe:chatgpt": "tsx scripts/probe-chatgpt.ts",
     "demo:files": "tsx scripts/make-demo-files.ts",
-    "bench:files": "tsx scripts/bench-files.ts"
+    "bench:files": "tsx scripts/bench-files.ts",
+    "bench:credibility": "tsx scripts/bench-credibility.ts"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

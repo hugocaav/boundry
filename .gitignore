@@ -12,5 +12,7 @@ work/
 *.log
 *.tsbuildinfo
 
-# Personal editor settings
+# Personal editor and agent notes
 .obsidian/
+.claude/
+BOUNDRY-MEMORY.md
