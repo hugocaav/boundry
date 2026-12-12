@@ -76,8 +76,6 @@ test('Excel workbook (authored by Excel): only the verified .xlsx copy is upload
   await settled(p);
   expect(uploads).toEqual([]);
   expect(await seen(p)).toEqual([]);
-  await p.waitForTimeout(400); // dialog fade-in
-  await p.screenshot({ path: 'docs/results/files-xlsx-copy.png' });
   await p.getByRole('button', { name: 'Attach sanitized copy' }).click();
   await expect
     .poll(() => uploads.map((u) => [u.name, u.type]))
@@ -237,8 +235,6 @@ test('a mixed batch: each action delivers exactly what the review lists for it',
     'a text-only copy (clip.boundry-redacted.md) can be attached instead',
   );
   await expect(dialog).toContainText('photo.png: could not be inspected');
-  await p.waitForTimeout(400); // dialog fade-in
-  await p.screenshot({ path: 'docs/results/files-mixed-review.png' });
   // The primary action leaves out the deck (no same-format copy) and the picture.
   await p.getByRole('button', { name: 'Attach sanitized copy' }).click();
   await expect

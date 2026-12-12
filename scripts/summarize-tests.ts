@@ -48,11 +48,11 @@ const summary = {
     startedAt: e2e.stats.startTime,
     engine: 'Playwright bundled Chromium, actual unpacked MV3 extension',
   },
-  note: 'Local controlled demo integration only. ChatGPT probe is separately recorded; not a passed provider test.',
+  note: 'Browser tests run the real unpacked extension against locally mocked AI provider pages.',
 };
-await mkdir('docs/results', { recursive: true });
+await mkdir('test-results', { recursive: true });
 await writeFile(
-  'docs/results/tests.json',
+  'test-results/tests.json',
   await format(JSON.stringify(summary), { parser: 'json' }),
 );
 console.log(JSON.stringify(summary, null, 2));

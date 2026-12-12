@@ -1,12 +1,12 @@
-import { test, expect } from './fixtures';
-import { writeFile } from 'node:fs/promises';
+import { test, expect, mountWorkspace, WORKSPACE_URL } from './fixtures';
 
 test('the actual toolbar popup opens at 360px with no scrollbars', async ({
   context,
   page,
   extensionId,
 }) => {
-  await page.goto('/');
+  await mountWorkspace(context);
+  await page.goto(WORKSPACE_URL);
   await expect(page.locator('boundry-status')).toHaveText('Boundry active');
   const worker = context.serviceWorkers()[0]!;
   await worker.evaluate(() =>
@@ -82,8 +82,6 @@ test('the actual toolbar popup opens at 360px with no scrollbars', async ({
   expect(metrics.height).toBeLessThan(500);
   expect(metrics.scrollHeight).toBe(metrics.height);
   expect(metrics.lang).toBe('en');
-  const screenshot = await command<{ data: string }>('Page.captureScreenshot', { format: 'png' });
-  await writeFile('docs/results/ui-toolbar-en.png', Buffer.from(screenshot.data, 'base64'));
   await evaluate("document.querySelector('#settings').click()");
   expect(await evaluate('innerWidth')).toBe(360);
   expect(await evaluate('innerHeight')).toBe(metrics.height);
@@ -129,12 +127,10 @@ test('settings stay inside the compact popup and each opening defaults to Englis
   await popup.evaluate(() => document.fonts.ready);
   expect(await popup.evaluate(() => document.fonts.check('13px "DM Sans"'))).toBe(true);
   expect(await popup.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
-  await popup.locator('.panel').screenshot({ path: 'docs/results/ui-popup-es.png' });
   await popup.locator('#settings').click();
   await popup.getByRole('switch').check();
   await expect(popup.locator('#status')).toHaveText('Ajustes guardados en este dispositivo.');
   await expect(popup.getByRole('switch')).toBeEnabled();
-  await popup.locator('.panel').screenshot({ path: 'docs/results/ui-settings-es.png' });
 });
 
 test('language synchronizes across tabs without dismissing or bypassing a review', async ({
@@ -142,10 +138,10 @@ test('language synchronizes across tabs without dismissing or bypassing a review
   page,
   extensionId,
 }) => {
-  await page.request.delete('/api/submissions');
-  await page.goto('/');
-  await page.locator('#prompt').fill('SSN 123-45-6789');
-  await page.locator('#prompt').press('Enter');
+  await mountWorkspace(context);
+  await page.goto(WORKSPACE_URL);
+  await page.locator('#userInput').fill('SSN 123-45-6789');
+  await page.locator('#userInput').press('Enter');
   await expect(page.getByRole('dialog')).toBeVisible();
   const options = await context.newPage();
   await options.goto(`chrome-extension://${extensionId}/options.html`);
@@ -177,11 +173,9 @@ test('language synchronizes across tabs without dismissing or bypassing a review
       background: getComputedStyle(node, '::selection').backgroundColor,
     }));
   expect(selectionStyle).toEqual({ color: 'rgb(255, 255, 255)', background: 'rgb(0, 103, 126)' });
-  await page.getByRole('dialog').screenshot({ path: 'docs/results/ui-selection-es.png' });
   await page.evaluate(() => window.getSelection()?.removeAllRanges());
-  await page.getByRole('dialog').screenshot({ path: 'docs/results/ui-warning-es.png' });
   await page.getByRole('button', { name: 'Ocultar datos', exact: true }).click();
-  await expect(page.locator('#prompt')).toHaveValue('SSN [REDACTED_SSN]');
+  await expect(page.locator('#userInput')).toHaveValue('SSN [REDACTED_SSN]');
   await expect(page.locator('[data-boundry-notice]')).toHaveText(
     'Datos ocultos. Revisa antes de enviar.',
   );

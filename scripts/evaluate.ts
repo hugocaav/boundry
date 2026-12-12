@@ -100,9 +100,9 @@ const report = {
   },
   errors,
 };
-await mkdir('docs/results', { recursive: true });
+await mkdir('test-results', { recursive: true });
 await writeFile(
-  'docs/results/evaluation.json',
+  'test-results/evaluation.json',
   await format(JSON.stringify(report), { parser: 'json' }),
 );
 console.log(JSON.stringify(report, null, 2));

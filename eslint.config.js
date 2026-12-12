@@ -4,16 +4,7 @@ import globals from 'globals';
 
 export default tseslint.config(
   {
-    ignores: [
-      '.wxt/**',
-      '.output/**',
-      'demo-dist/**',
-      'test-results/**',
-      'playwright-report/**',
-      'work/**',
-      'docs/remediation/evidence/**',
-      'public/ocr/**',
-    ],
+    ignores: ['.wxt/**', '.output/**', 'test-results/**', 'playwright-report/**', 'public/ocr/**'],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,

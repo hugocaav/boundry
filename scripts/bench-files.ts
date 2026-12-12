@@ -1,5 +1,5 @@
 // Measures local file inspection (extraction + scan + sanitized copy) in Node. Writes
-// docs/results/file-benchmarks.json. Browser timing differs; see docs/FILE-PROTECTION.md.
+// test-results/file-benchmarks.json. Browser timing differs; see docs/FILE-PROTECTION.md.
 import { performance } from 'node:perf_hooks';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { format } from 'prettier';
@@ -69,9 +69,9 @@ const report = {
     totalMs: Number((performance.now() - start).toFixed(1)),
   },
 };
-await mkdir('docs/results', { recursive: true });
+await mkdir('test-results', { recursive: true });
 await writeFile(
-  'docs/results/file-benchmarks.json',
+  'test-results/file-benchmarks.json',
   await format(JSON.stringify(report), { parser: 'json' }),
 );
 console.log(JSON.stringify(report, null, 2));

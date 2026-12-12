@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures';
+import { test, expect, mountWorkspace, WORKSPACE_URL } from './fixtures';
 import type { BrowserContext, Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 
@@ -92,8 +92,6 @@ test.describe('Gemini (modeled)', () => {
     await expect(page.getByRole('dialog')).toContainText('not attached');
     await expect(page.getByRole('dialog')).toContainText('Social Security number');
     await expect(page.getByRole('button', { name: 'Attach anyway' })).toHaveCount(0);
-    await page.waitForTimeout(400); // let the dialog finish fading in
-    await page.screenshot({ path: 'docs/results/v03-file-blocked.png' });
     await page.getByRole('button', { name: 'Cancel', exact: true }).click();
     await expect(page.locator('uploader-file-preview')).toHaveCount(0);
     expect(await page.locator('#file').evaluate((i: HTMLInputElement) => i.files?.length)).toBe(0);
@@ -166,7 +164,6 @@ test.describe('Gemini (modeled)', () => {
     await expect(page.locator('[data-boundry-notice]')).toHaveText(
       'Pasted text contains: Payment cards, Email addresses. You will review it before sending.',
     );
-    await page.screenshot({ path: 'docs/results/v03-paste-notice.png' });
     await geminiBox(page).press('Enter');
     await expect(page.getByText('SUBMISSION BLOCKED', { exact: true })).toBeVisible();
     expect(bodies).toEqual([]);
@@ -264,18 +261,19 @@ test('an inline editor that ignores redaction keeps the draft and reports it', a
   expect(bodies).toEqual([]);
 });
 
-test.describe('demo page features', () => {
-  const rows = async (p: Page) => (await p.request.get('/api/submissions')).json();
-  test.beforeEach(async ({ page }) => {
-    await page.request.delete('/api/submissions');
-    await page.goto('/');
+test.describe('workspace features', () => {
+  let rows: { text: string }[] = [];
+  test.beforeEach(async ({ context, page }) => {
+    rows = await mountWorkspace(context);
+    await page.goto(WORKSPACE_URL);
+    await expect(page.locator('boundry-status')).toHaveText('Boundry active');
   });
   test('the redaction notice disappears once you send', async ({ page }) => {
-    await page.locator('#prompt').fill('Customer SSN: 123-45-6789.');
-    await page.locator('#prompt').press('Enter');
+    await page.locator('#userInput').fill('Customer SSN: 123-45-6789.');
+    await page.locator('#userInput').press('Enter');
     await page.getByRole('button', { name: 'Redact draft' }).click();
     await expect(page.locator('[data-boundry-notice]')).toBeVisible();
-    await page.locator('#prompt').press('Enter');
+    await page.locator('#userInput').press('Enter');
     await expect(page.locator('#submissions li')).toHaveCount(1);
     await expect(page.locator('[data-boundry-notice]')).toHaveCount(0);
   });
@@ -285,34 +283,31 @@ test.describe('demo page features', () => {
     await options.locator('#terms').fill('Acme Corporation\nProject Juniper');
     await options.locator('#save-terms').click();
     await expect(options.locator('#terms-status')).toHaveText('Settings saved on this device.');
-    await options.locator('.panel').screenshot({ path: 'docs/results/v03-settings-terms.png' });
     await options.locator('#terms').fill('ab');
     await options.locator('#save-terms').click();
     await expect(options.locator('#terms-status')).toContainText('3–100 characters');
-    await page.locator('#prompt').fill('Summarize the Q4 report. Customer: Acme Corporation.');
-    await page.locator('#prompt').press('Enter');
+    await page.locator('#userInput').fill('Summarize the Q4 report. Customer: Acme Corporation.');
+    await page.locator('#userInput').press('Enter');
     await expect(page.getByRole('dialog')).toContainText('Company terms');
-    await page.waitForTimeout(400);
-    await page.screenshot({ path: 'docs/results/v03-company-term.png' });
     await page.getByRole('button', { name: 'Redact draft' }).click();
-    await expect(page.locator('#prompt')).toHaveValue(
+    await expect(page.locator('#userInput')).toHaveValue(
       'Summarize the Q4 report. Customer: [REDACTED_CONFIDENTIAL].',
     );
-    expect(await rows(page)).toEqual([]);
+    expect(rows).toEqual([]);
   });
   test('activity counts appear in the popup and export without any message text', async ({
     page,
     context,
     extensionId,
   }) => {
-    await page.locator('#prompt').fill('Customer SSN: 123-45-6789.');
-    await page.locator('#prompt').press('Enter');
+    await page.locator('#userInput').fill('Customer SSN: 123-45-6789.');
+    await page.locator('#userInput').press('Enter');
     await page.getByRole('button', { name: 'Redact draft' }).click();
-    await expect(page.locator('#prompt')).toHaveValue('Customer SSN: [REDACTED_SSN].');
+    await expect(page.locator('#userInput')).toHaveValue('Customer SSN: [REDACTED_SSN].');
     // The user sees this notice once Boundry has confirmed the editor kept the redaction.
     await expect(page.locator('[data-boundry-notice]')).toBeVisible();
-    await page.locator('#prompt').fill('Draft a reply to alex@example.com.');
-    await page.locator('#prompt').press('Enter');
+    await page.locator('#userInput').fill('Draft a reply to alex@example.com.');
+    await page.locator('#userInput').press('Enter');
     await page.getByRole('button', { name: 'Send anyway' }).click();
     await expect(page.locator('#submissions li')).toHaveCount(1);
     const popup = await context.newPage();
@@ -322,7 +317,6 @@ test.describe('demo page features', () => {
     await expect(popup.locator('#stat-warned')).toHaveText('1');
     await expect(popup.locator('#stat-redacted')).toHaveText('1');
     await expect(popup.locator('#stat-sentAnyway')).toHaveText('1');
-    await popup.locator('.panel').screenshot({ path: 'docs/results/v03-popup-activity.png' });
     const [download] = await Promise.all([
       popup.waitForEvent('download'),
       popup.locator('#export').click(),
@@ -460,5 +454,4 @@ test('the paste notice sits above the whole message box, even for long text', as
   const tip = (await notice.boundingBox())!;
   expect(tip.y + tip.height).toBeLessThanOrEqual(box.y);
   expect(tip.x).toBeGreaterThanOrEqual(box.x - 1);
-  await page.screenshot({ path: 'docs/results/v04-notice-above-box.png' });
 });

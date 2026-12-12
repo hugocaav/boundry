@@ -109,7 +109,6 @@ test('the two-line Word example: only a verified .docx copy reaches the page and
   await settled(p);
   expect(uploads).toEqual([]);
   expect(await seen(p)).toEqual([]);
-  await p.screenshot({ path: 'docs/results/files-docx-word-copy.png' });
   await p.getByRole('button', { name: 'Attach sanitized copy' }).click();
   await expect.poll(() => uploads.length).toBe(1);
   const [copy] = uploads;

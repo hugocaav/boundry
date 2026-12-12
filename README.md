@@ -1,62 +1,110 @@
-# Boundry v1.0.0 — Local Verifiable AI Airlock (Open Source / MIT)
+# Boundry
 
-Boundry is an Open Source Edge/Chrome (Manifest V3) extension that acts as a **local verifiable privacy airlock** before prompts and files reach **ChatGPT, Claude, Gemini, Copilot or Microsoft 365 Copilot**. Everything runs on your device with manifest-enforced zero external egress (`connect-src 'self'`). No server, API key or account is involved.
+**A local privacy airlock for AI chat sites.**
 
-| Category                                                      | What happens                                                |
-| ------------------------------------------------------------- | ----------------------------------------------------------- |
-| SSN, tokens & API keys, passwords, private keys, card numbers | **Block** — Cancel, Edit or Redact draft; no "send anyway"  |
-| Email addresses, phone numbers, your company terms            | **Review** — Redact draft or Send anyway (one attempt only) |
+Boundry is an open-source Chrome/Edge (Manifest V3) extension that inspects prompts, documents, and images **entirely on your device** before they reach **ChatGPT, Claude, Gemini, Copilot, or Microsoft 365 Copilot**.
 
-## What it does today
+There is no backend server, no account, and no telemetry. The extension manifest enforces `connect-src 'self'`, preventing extension pages and workers from making any external network requests.
 
-- **Messages**: Enter, the Send button and form submits are checked before the site's own code runs. Redaction replaces values in the draft and never sends by itself.
-- **Files** ([`docs/FILE-PROTECTION.md`](docs/FILE-PROTECTION.md)): every file chosen, dropped or pasted is held back before the site's code sees it and inspected locally. This covers PDF, Word, Excel, PowerPoint and text formats, including the file name. Images, scans, archives, encrypted, legacy-Office and unknown files are rejected as uninspectable, never treated as safe.
-- **Sanitized copies**: instead of a blocked original you can attach a new file of the same format (Word, Excel, PowerPoint, a PDF subset, CSV, JSON, text) with sensitive values replaced and pictures that cannot be inspected removed, or the same file under a safe name when only its name was sensitive. Each copy is verified independently and re-inspected before delivery, and the review lists what changed. When no same-format copy is possible, a text-only copy is a separate, labelled choice that loses layout, formatting, pictures and charts.
-- **Round-Trip Session Vault & Live DOM Unmask**: click **Redact with vault** (or enable in Settings) to replace sensitive values with consistent RAM-only numbered placeholders (`[EMAIL_1]`, `[EMAIL_2]`, `[PHONE_1]`) so AI replies keep context, then restore real values visually in your browser DOM with 1-click **Show masked / Show real** and **Clear vault** controls.
-- **Compliance Packs & Zero-Server IT Policy**: one-click local rule packs (**Healthcare / HIPAA**, **Dev / SecOps**, **Finance / PCI-DSS**, **Legal / Clinic NDA**) plus `chrome.storage.managed` support for Intune/GPO deployment without any backend server.
-- **Verifiable Sanitization Receipts**: export a zero-secret `.json` audit receipt containing original vs. sanitized SHA-256 hashes, transformation list, and zero-residual-leak verification.
-- **Hidden-text & Image Metadata Defense**: catches concealed white/tiny/vanished indirect prompt-injection text inside OOXML documents and scans PNG (`tEXt`/`iTXt`/`zTXt`) and JPEG (`EXIF`/`XMP`/`COM`) metadata while keeping raw uninspected image pixels fail-closed.
-- **Company terms** (Settings): whole-term, case-insensitive matching, including accented text.
-- **Activity summary** (popup): 7-day counts with Export and Clear. Counts and category names only.
-- **English/Spanish** interface.
+---
 
-## What it does not do
+## Features
 
-Boundry is a browser-side guardrail, **not network DLP and not a guarantee against every disclosure**:
+- **Prompt Guardrails** — Intercepts Enter, Send clicks, and form submissions before the site's own scripts run. Redacts sensitive values in place and never sends automatically.
+- **Same-Format Document Sanitization** — Quarantines selected, dropped, or pasted files (`DOCX`, `XLSX`, `PPTX`, `PDF`, `CSV`, `TSV`, `JSON`, `JSONL`, `TXT`, `MD`) before the page sees them, rebuilds a sanitized copy in the same format inside an isolated worker, and re-inspects the output for zero residual leaks.
+- **100% Offline Image OCR & Pixel Redaction** — Uses bundled WASM OCR (`tesseract.js`) to detect sensitive text inside screenshots and images (including dark-mode terminals and small fonts) and burns opaque black boxes over detected regions locally.
+- **Session Vault & Live DOM Unmask** — Replaces sensitive values with consistent, RAM-only numbered placeholders (`[EMAIL_1]`, `[PHONE_1]`, `[SSN_1]`) so AI replies keep context, then visually restores real values in your browser with one-click **Show masked / Show real** and **Clear vault** controls.
+- **Compliance Packs & Zero-Server IT Policy** — One-click local rule packs (**Healthcare / HIPAA**, **Dev / SecOps**, **Finance / PCI-DSS**, **Legal / NDA**), custom company terms, and `chrome.storage.managed` support for GPO/Intune deployment.
+- **Verifiable Sanitization Receipts** — Exports a zero-secret `.json` audit receipt containing original vs. sanitized SHA-256 hashes, category counts, and verification status.
+- **Hidden-Text & Metadata Defense** — Detects concealed white/microscopic/vanished indirect prompt-injection text in Office documents and inspects PNG/JPEG metadata.
+- **Local Activity Summary** — 7-day counts in the toolbar popup with JSON export and clear controls (counts and category names only — never prompt text or detected values).
 
-- Not covered: cloud-drive pickers and the File System Access API, direct API calls, native apps, voice, edits to earlier messages, site autosave of drafts, frames the extension does not run in, obfuscated values and meaning-level confidentiality. Attachments Boundry did not check (for example from a cloud picker) keep the recognized Send path blocked, but the file itself has already reached the site.
-- Detection is pattern-based: false positives and misses remain possible. "Inspected" means the extractable text and hidden fields were scanned; images inside documents are not read (no OCR), so such originals are withheld. "Attach sanitized copy" attaches a new file of the same format (Word, Excel, PowerPoint, PDF for a defined subset, CSV, JSON, text) with values replaced, built and verified in an isolated worker; a text-only copy is a separate, labelled choice (see `docs/FILE-PROTECTION.md`).
-- An unknown page layout shows **Boundry unavailable**. Enter in a recognized message box is still checked, but a Send control Boundry cannot identify is not. Do not rely on a page without the **Boundry active** badge.
-- Users can disable or remove the extension.
+---
 
-**Verification status.** Automated browser tests run the real built extension against _modeled_ provider pages, not the providers. Recorded live checks cover messages on ChatGPT, Claude, Gemini and Microsoft 365 Copilot (see `docs/results/`). For 0.5.0 the November 2026 evaluation recorded visible attachment handling in ChatGPT/Claude/Gemini in Edge, including the intermittent "isolated sanitizer unavailable" failure addressed in 0.5.1; no provider-side receipt or delivered bytes were captured. 0.5.1 was checked in Edge on the same three providers with seven synthetic files each (21/21 visible outcomes as expected, no sanitizer failure); delivered bytes remain unverified there. Consumer Copilot is out of scope. Remediation details and results: `docs/remediation/`.
+## Default Detection Policy
 
-## Build and load in Edge
+| Category                                                      | Action     | User Options                                     |
+| ------------------------------------------------------------- | ---------- | ------------------------------------------------ |
+| SSN, tokens & API keys, passwords, private keys, card numbers | **Block**  | Cancel, Edit, Redact draft, or Redact with vault |
+| Email addresses, phone numbers, custom company terms          | **Review** | Redact draft, Redact with vault, or Send anyway  |
 
-```powershell
+---
+
+## Supported Sites
+
+- **ChatGPT** (`chatgpt.com`, `chat.openai.com`)
+- **Claude** (`claude.ai`)
+- **Gemini** (`gemini.google.com`)
+- **Microsoft Copilot** (`copilot.microsoft.com`, `copilot.com`)
+- **Microsoft 365 Copilot** (`copilot.cloud.microsoft`, `m365.cloud.microsoft`)
+
+---
+
+## Quick Start
+
+### Prerequisites
+
+- Node.js 24+
+
+### Build and Load in Chrome or Edge
+
+```bash
 npm ci
 npm run build
 ```
 
-Edge → `edge://extensions` → Developer mode → **Load unpacked** → `.output/chrome-mv3`. After updating, click **Reload** on the extension and reload each AI tab.
+1. Open `chrome://extensions` (or `edge://extensions`).
+2. Enable **Developer mode**.
+3. Click **Load unpacked** and select `.output/chrome-mv3`.
+4. Reload any open AI chat tabs. Look for the **Boundry active** badge in the bottom-right corner.
 
-Manual checks: [`docs/TEST-GUIDE.md`](docs/TEST-GUIDE.md). Demo script: [`docs/DEMO.md`](docs/DEMO.md).
+To package a distributable zip:
 
-## Verification
+```bash
+npm run zip
+```
 
-`npm run verify` runs types, lint, unit/integration tests, builds, formatting, real-extension browser tests and the synthetic evaluation; results are written to `docs/results/tests.json`. The real-Lexical editor test is opt-in (`LEXICAL=1`, needs network) and is not part of that run.
+---
 
-The controlled demo (`npm run demo`, http://127.0.0.1:4173) needs the Vite **development server**: its receiver endpoints (`/api/submissions`, `/api/uploads`) live there. The static `demo-dist` build has the page but no receiver.
+## Privacy & Limitations
 
-`npm audit --omit=dev` reports no advisories. The full tree reports one moderate advisory (minimatch < 11.0.1, GHSA-g3hv-75wg-m249) reached only through ESLint and typescript-eslint, whose latest releases still require minimatch 10.x; it affects linting on a developer machine, not the extension.
+**Stored locally on your device:** protection toggle, enabled compliance packs, custom company terms, UI language, and 7-day activity counts.  
+**Never stored or sent anywhere:** prompt text, file contents, or detected sensitive values.
 
-Stored locally: on/off, company terms, language and dated activity counts. Never stored or sent: prompt text, file contents, detected values.
+Boundry is a browser-side guardrail, not network-level DLP:
 
-## Documents
+- It does not cover cloud-drive pickers, the File System Access API, direct API calls, native desktop apps, voice input, edits to earlier messages, site draft autosave, or cross-origin frames where the extension does not run.
+- Detection is deterministic and pattern-based; obfuscated strings or meaning-level confidentiality can still bypass rules.
+- Always confirm the **Boundry active** badge is visible. If a site changes its layout and Boundry cannot recognize the composer, it displays **Boundry unavailable**.
 
-Current: `docs/TA-FINAL-DEMO-REPORT.md` (v1.0.0 TA presentation & live demo playbook), `docs/COMPETITOR-COMPARISON.md`, `docs/results/CREDIBILITY-BENCHMARK.md` & `docs/results/e2e-credibility-report.json` (max file size limits and 10-files-per-type credibility proof in Node & real Chromium), `docs/remediation/` (0.5.1 remediation evidence), `docs/ARCHITECTURE.md`, `docs/FILE-PROTECTION.md`, `docs/TESTING.md`, `docs/TEST-GUIDE.md`, `docs/DEMO.md`, `docs/ROADMAP.md`.
-Historical (kept as written, not current behaviour): `docs/TECHNICAL-REPORT.md` (0.3.3), `docs/LIVE-DEMO-RESULTS.md` and `docs/COBERTURA-DEMO.md` (0.2.x), and dated files in `docs/results/`.
+See [SECURITY.md](SECURITY.md) for the full threat model and security policy.
+
+---
+
+## Development & Testing
+
+```bash
+npm run typecheck      # TypeScript check
+npm run lint           # ESLint
+npm test               # Unit and integration tests (Vitest)
+npm run test:e2e       # Real-extension browser tests (Playwright + Chromium)
+npm run verify         # Full check: types, lint, unit, build, format, E2E, evaluation
+```
+
+All generated test reports and benchmark outputs are written to `test-results/`.
+
+---
+
+## Documentation
+
+- [Architecture](docs/ARCHITECTURE.md) — How Boundry's modules, worker isolation, and vault work.
+- [File Protection](docs/FILE-PROTECTION.md) — Attachment quarantine, supported formats, offline OCR, and fail-closed limits.
+- [Testing](docs/TESTING.md) — Test suites and verification workflow.
+- [Security Policy](SECURITY.md) — Security guarantees, limitations, and vulnerability reporting.
+- [Contributing](CONTRIBUTING.md) — Local development workflow and pull request guidelines.
+
+---
 
 ## License
 
-MIT — see [`LICENSE`](LICENSE).
+MIT — see [LICENSE](LICENSE).

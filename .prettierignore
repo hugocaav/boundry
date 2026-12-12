@@ -1,11 +1,7 @@
 node_modules
 .wxt
 .output
-demo-dist
 test-results
 playwright-report
 package-lock.json
-work
-.obsidian
-docs/remediation/evidence/
 public/ocr/

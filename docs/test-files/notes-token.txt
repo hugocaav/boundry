@@ -1,2 +1,0 @@
-deploy notes (fictional)
-api_key = BOUNDRY_TEST_TOKEN_0123456789ABCDEF

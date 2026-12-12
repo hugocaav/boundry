@@ -1,4 +1,4 @@
-name: Verify prototype
+name: CI
 on:
   push:
   pull_request:
@@ -17,12 +17,11 @@ jobs:
       - run: npm ci
       - run: npx playwright install chromium
       - run: npm run verify
-      - run: npm audit
+      - run: npm audit --omit=dev
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
+        if: failure()
         with:
-          name: synthetic-test-results
+          name: test-results
           path: |
-            docs/results/
             test-results/*.json
             test-results/**/test-failed-*.png

@@ -3,7 +3,7 @@
 // 2. Runs 10 synthetic uploads per supported file type (9 types x 10 = 90 files: 3 clean, 4 warning,
 //    3 blocked each), verifying detection accuracy, same-format native copy generation, independent
 //    re-inspection (zero residual leaks), and latency.
-// Writes docs/results/credibility-benchmark.json and docs/results/CREDIBILITY-BENCHMARK.md.
+// Writes test-results/credibility-benchmark.json and test-results/credibility-benchmark.md.
 import { performance } from 'node:perf_hooks';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { format } from 'prettier';
@@ -464,13 +464,13 @@ const report = {
   perFormat,
 };
 
-await mkdir('docs/results', { recursive: true });
+await mkdir('test-results', { recursive: true });
 await writeFile(
-  'docs/results/credibility-benchmark.json',
+  'test-results/credibility-benchmark.json',
   await format(JSON.stringify(report), { parser: 'json' }),
 );
 
-const md = `# Boundry 0.5.1 — File Limits & Multi-Upload Credibility Benchmark
+const md = `# Boundry 1.0.0 — File Limits & Multi-Upload Credibility Benchmark
 
 Generated: ${report.generatedAt} (${report.environment.node}, ${report.environment.platform}/${report.environment.arch})
 
@@ -521,7 +521,7 @@ ${perFormat
   .join('\n')}
 `;
 
-await writeFile('docs/results/CREDIBILITY-BENCHMARK.md', await format(md, { parser: 'markdown' }));
+await writeFile('test-results/credibility-benchmark.md', await format(md, { parser: 'markdown' }));
 
 console.log(JSON.stringify(report.credibilitySummary, null, 2));
 if (

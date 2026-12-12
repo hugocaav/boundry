@@ -24,8 +24,6 @@ export default defineConfig({
           'https://copilot.com/*',
           'https://copilot.cloud.microsoft/*',
           'https://m365.cloud.microsoft/*',
-          'http://localhost/*',
-          'http://127.0.0.1/*',
         ],
       },
     ],

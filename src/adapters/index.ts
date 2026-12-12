@@ -234,38 +234,6 @@ function siteAdapter(site: Site): SiteAdapter {
 }
 
 export function resolveAdapter(location: Pick<Location, 'hostname' | 'port'>): SiteAdapter | null {
-  if (['localhost', '127.0.0.1'].includes(location.hostname) && location.port === '4173')
-    return {
-      name: 'Boundry controlled demo',
-
-      composer: () => editable(document.querySelector('[data-boundry-composer]')),
-
-      sendButton: () => document.querySelector<HTMLButtonElement>('[data-boundry-send]'),
-
-      isSend: (target) => Boolean(target.closest('[data-boundry-send]')),
-
-      isSubmit: (target, c) => target === c.closest('form'),
-
-      attachments: (c) => Boolean(c.closest('form')?.querySelector('[data-boundry-attachment]')),
-
-      attachmentCount: (c) =>
-        c.closest('form')?.querySelectorAll('[data-boundry-attachment]').length ?? 0,
-
-      attachmentElements: (c) => [
-        ...(c.closest('form')?.querySelectorAll('[data-boundry-attachment]') ?? []),
-      ],
-
-      sending: (c) => c.getAttribute('data-boundry-submission-state') === 'accepted',
-
-      unsupported: () => false,
-
-      frame: (c) => c.closest('form'),
-
-      responseContainers: () => [
-        ...document.querySelectorAll('#response, [data-boundry-response]'),
-      ],
-    };
-
   const site = SITES.find((s) => s.hosts.includes(location.hostname));
   return site ? siteAdapter(site) : null;
 }

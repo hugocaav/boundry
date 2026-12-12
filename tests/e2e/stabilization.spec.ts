@@ -320,10 +320,10 @@ test('an unrecognized Send control makes the badge say unavailable; Enter is sti
   const { sends } = await site(context);
   await page.goto('https://gemini.google.com/app');
   await expect(page.locator('boundry-status')).toHaveText('Boundry active');
-  // A localized label Boundry does not know.
+  // An unrecognized label Boundry does not know.
   await page
     .getByRole('button', { name: 'Send message' })
-    .evaluate((b) => b.setAttribute('aria-label', 'Enviar mensaje'));
+    .evaluate((b) => b.setAttribute('aria-label', 'Submit prompt now'));
   await box(page).fill('Explain hashing');
   await expect(page.locator('boundry-status')).toHaveText('Boundry unavailable');
   await box(page).fill('mi SSN es 123456789');

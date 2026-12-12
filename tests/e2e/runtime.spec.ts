@@ -18,7 +18,7 @@ import { makeDocx, makePdf, para } from '../fixtures/files';
 import { makeWorkbook } from '../fixtures/office';
 
 const BUILD = path.resolve(process.env.BOUNDRY_EXTENSION ?? '.output/chrome-mv3');
-const EVIDENCE = 'docs/remediation/evidence/runtime';
+const EVIDENCE = 'test-results/runtime';
 const SSN = '123-45-6789';
 const MIME = {
   docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',

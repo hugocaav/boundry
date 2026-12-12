@@ -6,7 +6,7 @@
 // 5. Real browser multi-upload credibility matrix: 10 files x 9 formats (90 files) uploaded
 //    through the real unpacked extension + offscreen worker, audited byte-for-byte on the receiver,
 //    plus real boundary rejections (>25 MB, >10 files).
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { test, expect } from './fixtures';
 import type { BrowserContext, Page } from '@playwright/test';
 import { decodedPackage, decodedPdf } from './decode';
@@ -444,8 +444,9 @@ test('Real browser multi-upload credibility: 10 files per type across all 9 form
   expect(uploads.length).toBe(0);
   await page.getByRole('button', { name: 'Cancel' }).click();
 
+  mkdirSync('test-results', { recursive: true });
   writeFileSync(
-    'docs/results/e2e-credibility-report.json',
+    'test-results/e2e-credibility-report.json',
     JSON.stringify(
       {
         generatedAt: new Date().toISOString(),
@@ -489,7 +490,6 @@ test('Offline Image OCR & Pixel Redaction: screenshot secrets are blacked out lo
     return c.toDataURL('image/png').replace(/^data:image\/png;base64,/, '');
   });
   const screenshotBuf = Buffer.from(pngBase64, 'base64');
-  writeFileSync('docs/test-files/screenshot-secrets.png', screenshotBuf);
 
   await page.locator('#file').setInputFiles({
     name: 'screenshot-secrets.png',
@@ -510,7 +510,6 @@ test('Offline Image OCR & Pixel Redaction: screenshot secrets are blacked out lo
   // Valid PNG signature + zero external requests (100% offline WASM OCR).
   expect(uploads[0]!.body.subarray(0, 4).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47]))).toBe(true);
   expect(externalRequests).toEqual([]);
-  writeFileSync('docs/results/screenshot-secrets-redacted.png', uploads[0]!.body);
 
   // Also test dark-mode small-font terminal screenshot (white text on #1f1f1f background).
   uploads.length = 0;
@@ -543,7 +542,6 @@ test('Offline Image OCR & Pixel Redaction: screenshot secrets are blacked out lo
   await expect.poll(() => uploads.length, { timeout: 15_000 }).toBe(1);
   expect(uploads[0]!.name).toBe('dark-terminal.boundry-redacted.png');
   expect(externalRequests).toEqual([]);
-  writeFileSync('docs/results/dark-terminal-redacted.png', uploads[0]!.body);
 });
 
 test('Cancelling a dropped file dismisses host drag overlay via dragleave/dragend', async ({

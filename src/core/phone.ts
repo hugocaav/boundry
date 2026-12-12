@@ -1,5 +1,5 @@
 /**
- * Telephone recognition. Supported (anything else is a documented miss, see docs/TECHNICAL-REPORT.md §3.1):
+ * Telephone recognition. Supported patterns:
  *  1. formatted NANP: 303-555-0142, (303) 555-0142, +1 303.555.0142          → 'identifiable-phone'
  *  2. international with a leading "+": +44 7700 900123, +442079460958,
  *     +33 1 23 45 67 89 (8–15 digits with separators, 10–15 without)        → 'international-phone'

@@ -106,7 +106,6 @@ test('sensitive PDF: original never reaches the page or the network; only the ve
   expect(uploads).toEqual([]);
   expect(await seen(page)).toEqual([]);
   expect(await page.locator('#file').evaluate((i: HTMLInputElement) => i.files?.length)).toBe(0);
-  await page.screenshot({ path: 'docs/results/files-pdf-blocked.png' });
   await page.getByRole('button', { name: 'Attach sanitized copy' }).click();
   await expect.poll(() => uploads.length).toBe(1);
   const [copy] = uploads;
@@ -142,7 +141,6 @@ test('sensitive DOCX by drag and drop: split runs detected, only the sanitized c
   await settled(page);
   expect(uploads).toEqual([]);
   expect(await seen(page)).toEqual([]);
-  await page.screenshot({ path: 'docs/results/files-docx-blocked.png' });
   await page.getByRole('button', { name: 'Attach sanitized copy' }).click();
   await expect
     .poll(() => uploads.map((u) => u.name))
@@ -169,7 +167,6 @@ test('unscannable image (picker and clipboard paste): rejected, no bytes leave',
     'screenshot.png: could not be inspected · images cannot be inspected',
   );
   await expect(page.getByRole('button', { name: /Attach/ })).toHaveCount(0);
-  await page.screenshot({ path: 'docs/results/files-unscannable.png' });
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
   await page.getByRole('textbox', { name: 'Enter a prompt for Gemini' }).evaluate((el, data) => {
     const dt = new DataTransfer();
@@ -292,75 +289,4 @@ test('a PDF disguised as .txt is inspected as a PDF', async ({ context, page }) 
   await expect(page.getByRole('dialog')).toContainText('readme.txt: 3 sensitive findings');
   await settled(page);
   expect(uploads).toEqual([]);
-});
-
-// The three Google-demo scenarios on the controlled demo page, with the real upload receiver.
-test.describe('demo page: attachment scenarios', () => {
-  type Row = { name: string; bytes: number; secrets: string[] };
-  const received = async (page: Page): Promise<Row[]> =>
-    (await page.request.get('/api/uploads')).json();
-  const demoFile = (name: string) => `docs/test-files/${name}`;
-  test.beforeEach(async ({ page }) => {
-    await page.request.delete('/api/uploads');
-    await page.goto('/');
-  });
-  test('Demo 1: sensitive PDF → only the sanitized copy reaches the receiver', async ({ page }) => {
-    await page.locator('#attachments').setInputFiles(demoFile('customer-report.pdf'));
-    await expect(page.getByRole('dialog')).toContainText(
-      'customer-report.pdf: 3 sensitive findings',
-    );
-    await settled(page);
-    expect(await received(page)).toEqual([]);
-    await page.getByRole('button', { name: 'Attach sanitized copy' }).click();
-    await expect(page.locator('#uploads li')).toHaveCount(1);
-    expect(await received(page)).toMatchObject([
-      { name: 'customer-report.boundry-redacted.pdf', secrets: [] },
-    ]);
-    await page
-      .locator('.receiver')
-      .last()
-      .screenshot({ path: 'docs/results/demo-pdf-receiver.png' });
-  });
-  test('Demo 2: Word document → original blocked, sanitized Word copy delivered', async ({
-    page,
-  }) => {
-    await page.locator('#attachments').setInputFiles(demoFile('internal-report.docx'));
-    await expect(page.getByRole('dialog')).toContainText(
-      'internal-report.docx: 3 sensitive findings',
-    );
-    await settled(page);
-    expect(await received(page)).toEqual([]);
-    await page.getByRole('button', { name: 'Attach sanitized copy' }).click();
-    await expect(page.locator('#uploads li')).toHaveCount(1);
-    expect(await received(page)).toMatchObject([
-      { name: 'internal-report.boundry-redacted.docx', secrets: [] },
-    ]);
-  });
-  test('Demo 3: unreadable files → rejected, the receiver gets nothing', async ({ page }) => {
-    await page
-      .locator('#attachments')
-      .setInputFiles([demoFile('scanned-contract.pdf'), demoFile('screenshot.png')]);
-    const dialog = page.getByRole('dialog');
-    await expect(dialog).toContainText('File could not be safely inspected');
-    await expect(dialog).toContainText(
-      'scanned-contract.pdf: could not be inspected · no readable text',
-    );
-    await expect(dialog).toContainText(
-      'screenshot.png: could not be inspected · images cannot be inspected',
-    );
-    await page.screenshot({ path: 'docs/results/demo-unscannable.png' });
-    await page.getByRole('button', { name: 'Cancel', exact: true }).click();
-    await settled(page);
-    expect(await received(page)).toEqual([]);
-  });
-  test('Control: clean PDF and DOCX attach unchanged', async ({ page }) => {
-    await page
-      .locator('#attachments')
-      .setInputFiles([demoFile('meeting-notes.pdf'), demoFile('project-plan.docx')]);
-    await expect(page.locator('#uploads li')).toHaveCount(2);
-    expect((await received(page)).map((r) => [r.name, r.secrets])).toEqual([
-      ['meeting-notes.pdf', []],
-      ['project-plan.docx', []],
-    ]);
-  });
 });
