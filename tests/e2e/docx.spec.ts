@@ -98,6 +98,7 @@ test('the two-line Word example: only a verified .docx copy reaches the page and
 }) => {
   const uploads = await site(context);
   await p.goto('https://gemini.google.com/app');
+  await expect(p.locator('boundry-status')).toContainText('Boundry active');
   await p.locator('#file').setInputFiles({ name: 'file.docx', mimeType: DOCX, buffer: twoLine() });
   const dialog = p.getByRole('dialog');
   await expect(dialog).toContainText('file.docx: 2 sensitive findings');
@@ -129,6 +130,7 @@ test('drag and drop: tables, header, comments, tracked changes and links are rew
 }) => {
   const uploads = await site(context);
   await p.goto('https://gemini.google.com/app');
+  await expect(p.locator('boundry-status')).toContainText('Boundry active');
   const body =
     para('Report for ', 'the review board') +
     '<w:p><w:r><w:t xml:space="preserve">SSN 123-</w:t></w:r><w:r><w:rPr><w:b/></w:rPr><w:t>45-6789</w:t></w:r></w:p>' +
@@ -172,6 +174,7 @@ test('a Word file with a picture gets a Word copy without the picture, and says 
 }) => {
   const uploads = await site(context);
   await p.goto('https://gemini.google.com/app');
+  await expect(p.locator('boundry-status')).toContainText('Boundry active');
   const data = Buffer.from(makeDocx({ body: para('Employee SSN: 123-45-6789'), media: true }));
   await p.locator('#file').setInputFiles({ name: 'photo-id.docx', mimeType: DOCX, buffer: data });
   const dialog = p.getByRole('dialog');
@@ -191,6 +194,7 @@ test('a Word file with a picture gets a Word copy without the picture, and says 
 test('cancelling the review delivers nothing', async ({ context, page: p }) => {
   const uploads = await site(context);
   await p.goto('https://gemini.google.com/app');
+  await expect(p.locator('boundry-status')).toContainText('Boundry active');
   await p.locator('#file').setInputFiles({ name: 'file.docx', mimeType: DOCX, buffer: twoLine() });
   await expect(p.getByRole('button', { name: 'Attach sanitized copy' })).toBeVisible();
   await p.getByRole('button', { name: 'Cancel', exact: true }).click();
@@ -206,6 +210,7 @@ test('a settings change during the review invalidates the attempt: nothing is de
 }) => {
   const uploads = await site(context);
   await p.goto('https://gemini.google.com/app');
+  await expect(p.locator('boundry-status')).toContainText('Boundry active');
   await p.locator('#file').setInputFiles({ name: 'file.docx', mimeType: DOCX, buffer: twoLine() });
   await expect(p.getByRole('button', { name: 'Attach sanitized copy' })).toBeVisible();
   const options = await context.newPage();

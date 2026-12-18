@@ -86,8 +86,7 @@ const SITES: Site[] = [
       '[data-testid*="attachment"], [data-testid*="file-upload"], [data-composer-file], [data-boundry-attachment], button[aria-label^="Remove file"], button[aria-label^="Remove attachment"]',
     unsupported:
       '[data-message-author-role="user"] [contenteditable="true"], [data-testid="voice-mode-dialog"]',
-    responses:
-      '[data-message-author-role="assistant"], article[data-testid^="conversation-turn-"], main, body',
+    responses: '[data-message-author-role="assistant"]',
     guard: {
       send: '[data-composer-body] button[type="submit"], [data-composer-body] button[data-testid="send-button"]',
       editor: '[data-composer-body] [role="textbox"]',
@@ -104,8 +103,7 @@ const SITES: Site[] = [
     stop: 'button[aria-label="Stop response"], button[aria-label="Stop Response"], button[aria-label="Detener respuesta"]',
     attachments:
       '[data-testid="file-thumbnail"], [data-boundry-attachment], button[aria-label^="Remove file"], button[aria-label^="Remove attachment"]',
-    responses:
-      '[data-testid="assistant-message"], .font-claude-message, .font-claude-response, [data-is-streaming], main, body',
+    responses: '[data-testid="assistant-message"], .font-claude-message, .font-claude-response',
     guard: {
       send: 'fieldset button[aria-label="Send message"], fieldset button[aria-label="Enviar mensaje"]',
       editor: '.ProseMirror[contenteditable="true"]',
@@ -122,7 +120,7 @@ const SITES: Site[] = [
     stop: 'button[aria-label="Stop response"], button[aria-label="Detener respuesta"], button[aria-label="Detener"]',
     attachments:
       'uploader-file-preview, [data-test-id*="file-preview"], [data-boundry-attachment], button[aria-label^="Remove file"]',
-    responses: 'model-response, message-content, .model-response-text, chat-window, main, body',
+    responses: 'model-response, message-content, .model-response-text',
     guard: {
       send: '.input-area button[aria-label="Send message"], .input-area button[aria-label="Enviar mensaje"], .input-area button.send-button',
       editor: 'rich-textarea [role="textbox"]',

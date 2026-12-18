@@ -113,19 +113,19 @@ export function mountPanel(startInSettings = false) {
     ) as 'active' | 'disabled' | 'unsupported' | 'error' | 'review' | 'pending' | 'checking';
     document.querySelector('#state')!.textContent = t(key);
     document.querySelector('#site')!.textContent = t(`${key}Detail`);
-    enabled.checked = settings?.enabled ?? true;
-    enabled.disabled = !settings || saving;
-    vaultEnabled.checked = settings?.vaultEnabled ?? false;
-    vaultEnabled.disabled = !settings || saving;
+    if (!saving) enabled.checked = settings?.enabled ?? true;
+    enabled.disabled = !settings || saving || !!settings.locked?.enabled;
+    if (!saving) vaultEnabled.checked = settings?.vaultEnabled ?? false;
+    vaultEnabled.disabled = !settings || saving || !!settings.locked?.vaultEnabled;
     managedNote.hidden = !settings?.managed;
-    const activePacks = new Set(settings?.packs ?? []);
+    const activePacks = new Set((settings?.local ?? settings)?.packs ?? []);
     for (const input of packInputs) {
-      input.checked = activePacks.has(input.dataset.pack as PackId);
+      if (!saving) input.checked = activePacks.has(input.dataset.pack as PackId);
       input.disabled = !settings || saving;
     }
     terms.disabled = !settings || saving;
     saveTerms.disabled = !settings || saving;
-    if (settings && !termsDirty) terms.value = settings.terms.join('\n');
+    if (settings && !termsDirty) terms.value = (settings.local ?? settings).terms.join('\n');
     status.textContent = saveState ? t(saveState) : '';
     status.classList.toggle('error', saveState === 'saveError' || saveState === 'loadError');
     termsStatus.textContent = termsState ? t(termsState) : '';
@@ -160,9 +160,10 @@ export function mountPanel(startInSettings = false) {
     saving = true;
     render();
     return loadSettings()
-      .then((latest) => saveSettings({ ...latest, ...change }))
-      .then(() => {
-        if (settings) settings = { ...settings, ...change };
+      .then((latest) => saveSettings({ ...(latest.local ?? latest), ...change }))
+      .then(loadSettings)
+      .then((next) => {
+        settings = next;
       })
       .finally(() => {
         saving = false;

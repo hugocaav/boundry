@@ -173,20 +173,27 @@ test('Round-Trip Session Vault: ChatGPT only receives numbered placeholders whil
   expect(payloads[0]).not.toContain('bob@example.org');
   expect(payloads[0]).not.toContain('202');
 
-  // Live Unmask automatically restores real values in the assistant response DOM.
   const assistant = page.locator('[data-message-author-role="assistant"]');
-  await expect(assistant).toContainText('alice@example.org');
-  await expect(assistant).toContainText('bob@example.org');
-  await expect(assistant).toContainText('(202) 555-0147');
-
-  // Toggle masked/real via Boundry badge controls, then clear RAM vault.
-  await page.locator('[data-boundry-vault-toggle]').click();
-  await expect(assistant).toContainText('[EMAIL_1]');
-  await expect(assistant).not.toContainText('alice@example.org');
-
-  await page.locator('[data-boundry-vault-toggle]').click();
-  await expect(assistant).toContainText('alice@example.org');
-
+  const first = assistant.locator('[data-boundry-unmasked]').first();
+  await expect(first).toHaveAttribute('data-boundry-revealed', 'false');
+  const toggle = page.locator('[data-boundry-vault-toggle]');
+  await toggle.click();
+  await expect(first).toHaveAttribute('data-boundry-revealed', 'true');
+  // Verify rendered values through Chromium's accessibility tree, outside the page.
+  const session = await context.newCDPSession(page);
+  const visible = async () =>
+    (await session.send('Accessibility.getFullAXTree')).nodes
+      .filter((node) => node.role?.value === 'StaticText')
+      .map((node) => node.name?.value)
+      .join(' ');
+  expect(await visible()).toContain('alice@example.org');
+  expect(await visible()).toContain('bob@example.org');
+  expect(await visible()).toContain('(202) 555-0147');
+  expect(await assistant.textContent()).toContain('[EMAIL_1]');
+  expect(await assistant.innerHTML()).not.toContain('alice@example.org');
+  await toggle.click();
+  expect(await visible()).not.toContain('alice@example.org');
+  await toggle.click();
   await page.locator('[data-boundry-vault-clear]').click();
   await expect(assistant).toContainText('[EMAIL_1]');
   await expect(page.locator('[data-boundry-vault-toggle]')).toBeHidden();

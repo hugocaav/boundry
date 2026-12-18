@@ -10,10 +10,12 @@ export interface Settings {
   terms: string[];
   /** Enabled local compliance packs (HIPAA, Dev/SecOps, PCI-DSS, Legal). */
   packs?: PackId[];
-  /** Ephemeral in-memory pseudonymization vault & live DOM unmasking. Defaults to true. */
+  /** Ephemeral in-memory pseudonymization vault & live DOM unmasking. Defaults to false. */
   vaultEnabled?: boolean;
   /** True when one or more fields are enforced by IT via chrome.storage.managed. */
   managed?: boolean;
+  locked?: { enabled: boolean; vaultEnabled: boolean };
+  local?: Settings;
 }
 
 export const MAX_TERMS = 50;
@@ -92,6 +94,11 @@ export function applyManagedPolicy(local: Settings, managed: unknown): Settings 
     packs: mergedPacks,
     vaultEnabled: typeof m.vaultEnabled === 'boolean' ? m.vaultEnabled : local.vaultEnabled,
     managed: true,
+    local,
+    locked: {
+      enabled: typeof m.enabled === 'boolean',
+      vaultEnabled: typeof m.vaultEnabled === 'boolean',
+    },
   };
 }
 

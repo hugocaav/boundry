@@ -22,8 +22,9 @@ export interface ReviewActions {
   attachAnyway?(): void;
 }
 export interface GateDeps {
-  /** False only when protection is switched off. While settings load, files are still inspected. */
+  /** False only when protection is switched off. Files remain quarantined while settings load. */
   active(): boolean;
+  settingsReady: Promise<void>;
   terms(): readonly string[];
   notify(kind: 'checking' | 'clean' | 'busy' | 'done'): void;
   review(items: ReviewItem[], actions: ReviewActions): void;
@@ -156,6 +157,8 @@ export function createAttachmentGate(deps: GateDeps) {
     };
     deps.notify('checking');
     void (async () => {
+      await deps.settingsReady;
+      if (id !== attempt || !deps.active() || location.href !== route) return settle();
       const items: ReviewItem[] = [];
       if (list.length > LIMITS.maxFiles)
         for (const f of list)

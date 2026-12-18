@@ -46,7 +46,7 @@ AI Chat Page (content script at document_start)
 ### Session Vault & Live DOM Unmask (`src/vault/`)
 
 - **`session-vault.ts`**: Maintains a RAM-only bidirectional map of consistent placeholders (`[EMAIL_1]`, `[PHONE_1]`, etc.) per tab session.
-- **`unmask.ts`**: Observes assistant response containers and visually restores original values on screen, with floating **Show masked / Show real** and **Clear vault** controls.
+- **`unmask.ts`**: Observes assistant response containers and renders placeholders by default and reveals originals on request in closed shadow roots, with floating **Show masked / Show real** and **Clear vault** controls.
 
 ### Isolated File Airlock (`src/files/`, `entrypoints/offscreen/`, `entrypoints/sanitizer.ts`)
 
@@ -56,8 +56,8 @@ AI Chat Page (content script at document_start)
 
 ## Storage & Permissions
 
-- **Permissions:** `storage`, `activeTab`, `offscreen`.
+- **Permissions:** `storage`, `offscreen`.
 - **Host matches:** Only the supported AI chat origins listed in `wxt.config.ts` and `entrypoints/content.ts`.
-- **Stored locally (`chrome.storage.local`):** `enabled`, `terms`, `packs`, `vaultDefault`, `language`, and 30-day per-day event/category counts.
-- **Enterprise policy (`chrome.storage.managed`):** Optional read-only policy override for IT deployments via GPO/Intune.
-- **Never stored or transmitted:** Prompt text, file contents, vault mappings, or detected sensitive values.
+- **Stored locally (`chrome.storage.local`):** `enabled`, `terms`, `packs`, `vaultEnabled`, `language`, and 30-day per-day event/category counts.
+- **Enterprise policy (`chrome.storage.managed`):** Optional read-only policy override for IT deployments via [managed storage](../public/managed-schema.json). Boolean fields lock the corresponding controls. Managed terms take priority within the 50-term limit. Packs are additive. The panel edits personal lists only.
+- **Excluded from persistent extension logs:** Prompt text, file contents, vault mappings, or detected sensitive values.

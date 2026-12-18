@@ -1,6 +1,5 @@
 // Verifiable local sanitization receipts (zero raw sensitive values, SHA-256 proof).
 import type { ReviewItem } from './files/gate';
-import { safeName } from './files/native';
 
 export interface FileReceiptEntry {
   /** Safe display name (never leaks a sensitive filename). */
@@ -48,15 +47,14 @@ export async function buildSanitizationReceipt(
 ): Promise<SanitizationReceipt> {
   const files: FileReceiptEntry[] = [];
   for (const item of items) {
-    const safe = safeName(item.name, opts.terms);
-    const displayOriginal = safe ? `${safe.stem}${safe.ext}` : '[REDACTED_FILENAME]';
+    const label = 'File ' + (files.length + 1);
     const deliveredFile = item.copy?.file ?? item.textCopy ?? null;
     const originalSha256 = await fileHash(item.file);
     const sanitizedSha256 = deliveredFile ? await fileHash(deliveredFile) : null;
     const categories = [...new Set(item.findings.map((f) => String(f.type)))];
     files.push({
-      originalName: displayOriginal,
-      sanitizedName: deliveredFile?.name ?? null,
+      originalName: label,
+      sanitizedName: deliveredFile ? label + ' (sanitized)' : null,
       format: item.copy?.format ?? item.format,
       status: item.status,
       originalBytes: item.file.size,
@@ -75,7 +73,7 @@ export async function buildSanitizationReceipt(
     generatedAt: new Date().toISOString(),
     site: opts.site,
     zeroEgressPolicy: "connect-src 'self'",
-    note: 'Generated locally on device. Contains hashes, counts and category metadata only; zero raw sensitive values.',
+    note: 'Generated locally on device. Includes site, time, hashes and file metadata. Verification covers configured checks only.',
     files,
   };
 }

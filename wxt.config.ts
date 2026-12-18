@@ -6,11 +6,12 @@ export default defineConfig({
     description:
       'Local sensitive-data checks before prompts and attached files reach ChatGPT, Claude, Gemini or Copilot.',
     version: '1.0.0',
-    permissions: ['storage', 'activeTab', 'offscreen'],
+    permissions: ['storage', 'offscreen'],
     content_security_policy: {
       extension_pages:
         "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'; connect-src 'self'; default-src 'self';",
     },
+    storage: { managed_schema: 'managed-schema.json' },
     action: { default_title: 'Boundry' },
     web_accessible_resources: [
       {

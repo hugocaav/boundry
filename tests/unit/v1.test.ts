@@ -98,6 +98,8 @@ describe('Boundry 1.0: Compliance Packs & Managed Policies', () => {
       vaultEnabled: true,
     });
     expect(merged.managed).toBe(true);
+    expect(merged.local).toEqual(local);
+    expect(merged.locked?.vaultEnabled).toBe(true);
     expect(merged.enabled).toBe(true);
     expect(merged.terms).toEqual(['Clinic Secret', 'LocalTerm']);
     expect(merged.packs).toEqual(['hipaa', 'devsecops']);
@@ -128,6 +130,8 @@ describe('Boundry 1.0: Verifiable Sanitization Receipts', () => {
     expect(receipt.schema).toBe('boundry.receipt.v1');
     expect(receipt.zeroEgressPolicy).toBe("connect-src 'self'");
     expect(receipt.files).toHaveLength(1);
+    expect(receipt.files[0]?.originalName).toBe('File 1');
+    expect(receipt.files[0]?.sanitizedName).toBe('File 1 (sanitized)');
     expect(receipt.files[0]!.originalSha256).toMatch(/^[a-f0-9]{64}$/);
     expect(receipt.files[0]!.sanitizedSha256).toMatch(/^[a-f0-9]{64}$/);
     expect(receipt.files[0]!.originalSha256).not.toBe(receipt.files[0]!.sanitizedSha256);

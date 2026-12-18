@@ -8,14 +8,16 @@ There is no backend server, no account, and no telemetry. The extension manifest
 
 ---
 
+[Release notes and screenshot](docs/RELEASE-NOTES.md)
+
 ## Features
 
 - **Prompt Guardrails** — Intercepts Enter, Send clicks, and form submissions before the site's own scripts run. Redacts sensitive values in place and never sends automatically.
-- **Same-Format Document Sanitization** — Quarantines selected, dropped, or pasted files (`DOCX`, `XLSX`, `PPTX`, `PDF`, `CSV`, `TSV`, `JSON`, `JSONL`, `TXT`, `MD`) before the page sees them, rebuilds a sanitized copy in the same format inside an isolated worker, and re-inspects the output for zero residual leaks.
+- **Same-Format Document Sanitization** — Quarantines selected, dropped, or pasted files (`DOCX`, `XLSX`, `PPTX`, `PDF`, `CSV`, `TSV`, `JSON`, `JSONL`, `TXT`, `MD`) before the page sees them, rebuilds a sanitized copy in the same format inside an isolated worker, and re-inspects the output for remaining matches under the active rules.
 - **100% Offline Image OCR & Pixel Redaction** — Uses bundled WASM OCR (`tesseract.js`) to detect sensitive text inside screenshots and images (including dark-mode terminals and small fonts) and burns opaque black boxes over detected regions locally.
-- **Session Vault & Live DOM Unmask** — Replaces sensitive values with consistent, RAM-only numbered placeholders (`[EMAIL_1]`, `[PHONE_1]`, `[SSN_1]`) so AI replies keep context, then visually restores real values in your browser with one-click **Show masked / Show real** and **Clear vault** controls.
+- **Session Vault & Live DOM Unmask** — Replaces sensitive values with consistent, RAM-only numbered placeholders (`[EMAIL_1]`, `[PHONE_1]`, `[SSN_1]`) so AI replies keep context, then lets you reveal real values in your browser with one-click **Show masked / Show real** and **Clear vault** controls.
 - **Compliance Packs & Zero-Server IT Policy** — One-click local rule packs (**Healthcare / HIPAA**, **Dev / SecOps**, **Finance / PCI-DSS**, **Legal / NDA**), custom company terms, and `chrome.storage.managed` support for GPO/Intune deployment.
-- **Verifiable Sanitization Receipts** — Exports a zero-secret `.json` audit receipt containing original vs. sanitized SHA-256 hashes, category counts, and verification status.
+- **Verifiable Sanitization Receipts** — Exports a local `.json` audit receipt containing original vs. sanitized SHA-256 hashes, category counts, and verification status.
 - **Hidden-Text & Metadata Defense** — Detects concealed white/microscopic/vanished indirect prompt-injection text in Office documents and inspects PNG/JPEG metadata.
 - **Local Activity Summary** — 7-day counts in the toolbar popup with JSON export and clear controls (counts and category names only — never prompt text or detected values).
 
@@ -68,8 +70,9 @@ npm run zip
 
 ## Privacy & Limitations
 
-**Stored locally on your device:** protection toggle, enabled compliance packs, custom company terms, UI language, and 7-day activity counts.  
-**Never stored or sent anywhere:** prompt text, file contents, or detected sensitive values.
+**Stored locally on your device:** protection toggle, enabled compliance packs, custom company terms, UI language, vault preference, and daily activity counts. The popup shows seven days. On each new event, Boundry prunes counts older than the 30-day window.
+
+**Boundry does not log drafts or attachments.** The chat site can read its own editor and receives what you approve. Revealing values makes them visible on screen. See the [privacy policy](PRIVACY.md) for details.
 
 Boundry is a browser-side guardrail, not network-level DLP:
 
@@ -84,6 +87,7 @@ See [SECURITY.md](SECURITY.md) for the full threat model and security policy.
 ## Development & Testing
 
 ```bash
+npx playwright install chromium
 npm run typecheck      # TypeScript check
 npm run lint           # ESLint
 npm test               # Unit and integration tests (Vitest)
@@ -107,4 +111,4 @@ All generated test reports and benchmark outputs are written to `test-results/`.
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT — see [LICENSE](LICENSE). Bundled components retain their [own licenses](public/THIRD-PARTY-NOTICES.txt). See the [release checklist](docs/RELEASE.md).

@@ -42,7 +42,7 @@ When a same-format sanitized copy cannot be generated (for example, a PDF using 
 
 ## Independent Verification & Receipts
 
-Every sanitized copy is independently re-parsed and re-inspected before delivery. If any replaced secret remains, delivery is aborted. From any file review dialog, you can click **Export receipt (.json)** to download a zero-secret audit receipt containing original vs. sanitized SHA-256 hashes and category counts.
+Boundry checks sanitized output against its detection rules. OCR and pattern matching can miss sensitive content. Review the copy before sharing. Exported receipts use numbered file labels and include site, time, file sizes, categories and SHA-256 hashes. The verification flag records successful copy generation under the active checks and cannot certify that a document contains no sensitive information.
 
 ## Fail-Closed Limits (`src/files/limits.ts`)
 

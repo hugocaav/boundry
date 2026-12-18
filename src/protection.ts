@@ -261,7 +261,10 @@ export function installProtection(adapter: SiteAdapter, initial: Settings) {
         if (c.isConnected) c.focus();
       },
       redact: result.reason ? undefined : () => applyRedaction(Boolean(settings.vaultEnabled)),
-      redactVault: result.reason || settings.vaultEnabled ? undefined : () => applyRedaction(true),
+      redactVault:
+        result.reason || settings.vaultEnabled || settings.locked?.vaultEnabled
+          ? undefined
+          : () => applyRedaction(true),
       proceed:
         result.decision === 'WARN' && !result.reason
           ? () => {
@@ -474,7 +477,13 @@ export function installProtection(adapter: SiteAdapter, initial: Settings) {
           ];
     return `${item.name}: ${parts.filter(Boolean).join(' · ')}`;
   };
+  // A file picked at document_start must use the first effective policy, never defaults.
+  let releaseSettings!: () => void;
+  const settingsReady = new Promise<void>((resolve) => {
+    releaseSettings = resolve;
+  });
   const gate = createAttachmentGate({
+    settingsReady,
     active: () => !disposed && (!ready || settings.enabled),
     terms: () => settings.terms,
     copy: isolatedCopy,
@@ -734,19 +743,21 @@ export function installProtection(adapter: SiteAdapter, initial: Settings) {
   const timer = setInterval(check, 250);
   return {
     update(next: Settings) {
-      gate.reset();
+      if (ready || !next.enabled) gate.reset();
       close();
       clearPending();
-      if (!next.enabled) unmasker.clear();
+      if (!next.enabled || (next.locked?.vaultEnabled && !next.vaultEnabled)) unmasker.clear();
       revision++;
       settings = next;
       ready = true;
+      releaseSettings();
       error = undefined;
       renderVault();
     },
     dispose() {
       disposed = true;
       gate.reset();
+      releaseSettings();
       close();
       clearPending();
       unmasker.dispose();

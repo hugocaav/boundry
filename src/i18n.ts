@@ -182,7 +182,7 @@ const en = {
   vaultToggle: 'Session vault & live unmask',
   vaultHint:
     'Use consistent placeholders ([EMAIL_1]) and restore real values locally in AI replies.',
-  managedNotice: 'Managed by organization policy (zero-server).',
+  managedNotice: 'Organization policy applies. The lists below show only your personal additions.',
   zeroEgressBadge: 'Zero-egress · Local only',
   vaultShowReal: 'Show real',
   vaultShowPlaceholders: 'Show masked',
@@ -382,7 +382,8 @@ const es: typeof en = {
   vaultToggle: 'Bóveda de sesión y desenmascarado',
   vaultHint:
     'Usa marcadores consistentes ([EMAIL_1]) y restaura valores reales localmente en las respuestas.',
-  managedNotice: 'Administrado por política organizacional (sin servidor).',
+  managedNotice:
+    'Se aplica la política de tu organización. Las listas solo muestran tus reglas personales.',
   zeroEgressBadge: 'Cero salida · Solo local',
   vaultShowReal: 'Ver reales',
   vaultShowPlaceholders: 'Ver ocultos',

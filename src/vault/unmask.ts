@@ -39,23 +39,26 @@ export function createLiveUnmasker(
   getRoots: () => Element[],
   getTooltip: () => string,
 ): LiveUnmasker {
-  let revealed = true;
+  let revealed = false;
+  // Only update nodes we created. Keep the placeholder in page-readable text.
+  const owned = new Map<HTMLSpanElement, { token: string; view: ShadowRoot }>();
   let disposed = false;
   let scheduled = false;
 
   const updateExistingSpans = () => {
     const tooltip = getTooltip();
-    for (const span of document.querySelectorAll<HTMLSpanElement>('span[data-boundry-unmasked]')) {
-      const token = span.getAttribute('data-boundry-unmasked')!;
+    for (const [span, { token, view }] of owned) {
       const entry = vault.resolve(token);
-      if (!entry) {
+      if (!entry || !span.isConnected) {
+        view.textContent = token;
+        owned.delete(span);
         span.replaceWith(document.createTextNode(token));
         continue;
       }
       span.setAttribute('data-boundry-revealed', String(revealed));
       span.title = tooltip;
       const desired = revealed ? entry.value : token;
-      if (span.textContent !== desired) span.textContent = desired;
+      if (view.textContent !== desired) view.textContent = desired;
     }
   };
 
@@ -103,7 +106,10 @@ export function createLiveUnmasker(
         span.setAttribute('data-boundry-unmasked', token);
         span.setAttribute('data-boundry-revealed', String(revealed));
         span.title = tooltip;
-        span.textContent = revealed ? entry.value : token;
+        span.textContent = token;
+        const view = span.attachShadow({ mode: 'closed' });
+        view.textContent = revealed ? entry.value : token;
+        owned.set(span, { token, view });
         frag.append(span);
         cursor = match.index + token.length;
         replaced = true;
@@ -161,10 +167,12 @@ export function createLiveUnmasker(
       scan();
     },
     clear() {
+      revealed = false;
       vault.clear();
       updateExistingSpans();
     },
     dispose() {
+      vault.clear();
       disposed = true;
       observer.disconnect();
       unvault();

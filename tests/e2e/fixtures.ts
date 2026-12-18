@@ -81,6 +81,14 @@ export const test = base.extend<{ context: BrowserContext; extensionId: string }
       headless: !process.env.HEADED,
       args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`],
     });
+    // Wait for the extension to finish registering before the first navigation.
+    const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
+    await worker.evaluate(async () => {
+      const { chrome } = globalThis as unknown as {
+        chrome: { storage: { managed: { get(): Promise<unknown> } } };
+      };
+      await chrome.storage.managed.get();
+    });
     await use(context);
     await context.close();
   },

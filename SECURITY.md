@@ -4,11 +4,13 @@
 
 Boundry is designed as a **zero-egress, fail-closed browser guardrail**:
 
-- **Zero external network egress** — Extension pages and workers enforce `connect-src 'self'` via the Manifest V3 Content Security Policy (`wxt.config.ts`). No prompts, files, or telemetry are sent to any server.
+- **Zero external network egress** — Extension pages and workers enforce `connect-src 'self'` via the Manifest V3 Content Security Policy (`wxt.config.ts`). Boundry has no data collection endpoint. The host site can read drafts and transmit approved submissions.
 - **Minimal host permissions** — Content scripts run exclusively on supported AI chat origins (`chatgpt.com`, `chat.openai.com`, `claude.ai`, `gemini.google.com`, `copilot.microsoft.com`, `copilot.com`, `copilot.cloud.microsoft`, `m365.cloud.microsoft`).
 - **Isolated file processing** — File inspection, sanitization, and offline WASM OCR run inside a terminable worker hosted in an offscreen document under strict time and memory budgets (`src/files/limits.ts`).
 - **Fail-closed defaults** — Encrypted files, archives, unsupported formats, malformed OOXML packages, oversized files, and worker timeouts are rejected rather than passed through as safe.
-- **RAM-only session vault** — Vault mappings (`[EMAIL_1]` ↔ original value) live strictly in page memory and are cleared on navigation, reload, or user click. They are never written to `chrome.storage` or disk.
+- **RAM-only session vault** — Vault mappings (`[EMAIL_1]` ↔ original value) live strictly in page memory and are cleared on page teardown, reload, disabling protection, or explicit clearing. They are never written to `chrome.storage` or disk.
+
+A single-page chat can retain mappings across conversations in the same document. Clear the vault when switching conversations. Revealing values is opt-in. Treat displayed values and exported receipts as sensitive.
 
 ## Out of Scope / Known Limitations
 
